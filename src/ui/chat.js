@@ -353,13 +353,12 @@ export function renderChatView(container, { root, profile, onSaveVocab }) {
               type="text"
               id="chat-input"
               class="search-input"
-              placeholder="${lang === 'vi' ? 'Nhắn bằng tiếng Việt, Nga hoặc Anh...' : 'Напиши по-русски, по-вьетнамски или по-английски...'}"
+              placeholder="${lang === 'vi' ? 'Nhắn tin (Việt / Nga / Anh)...' : 'Сообщение (RU / VI / EN)...'}"
               value="${escapeHtml(draft)}"
               ${sending ? 'disabled' : ''}
             />
-            <button class="btn btn-primary" id="chat-send" ${sending ? 'disabled' : ''}>
-              ${icon('send', 16)}
-              <span>${sending ? '...' : (lang === 'vi' ? 'Gửi' : 'Отправить')}</span>
+            <button class="btn btn-primary chat-send-btn" id="chat-send" aria-label="Send" ${sending ? 'disabled' : ''}>
+              ${icon('send', 17)}
             </button>
           </div>
         </div>

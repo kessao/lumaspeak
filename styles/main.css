@@ -2445,3 +2445,114 @@ html, body {
     padding-bottom: max(108px, calc(92px + env(safe-area-inset-bottom, 22px)));
   }
 }
+
+/* ==================== v20: ORGANIC WAVE BOTTOM BAR + LOCKED NATIVE MOBILE CHAT ==================== */
+html, body {
+  overscroll-behavior-y: none;
+}
+
+.bottom-nav-wave {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .bottom-nav {
+    border-top: none !important;
+    background: var(--surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.14);
+    padding-top: 6px !important;
+    overflow: visible;
+  }
+
+  /* Smooth organic wave crest rising seamlessly out of the bottom bar */
+  .bottom-nav-wave {
+    display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% - 1px);
+    width: 100%;
+    height: 22px;
+    pointer-events: none;
+  }
+
+  .bottom-nav-wave .wave-fill {
+    fill: var(--surface);
+  }
+
+  .bottom-nav-wave .wave-stroke {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 1.2;
+  }
+
+  /* Refined, seamlessly integrated center Home button inside the smooth crest */
+  .bottom-nav-home {
+    margin-top: -15px !important;
+    padding-top: 0 !important;
+    gap: 2px;
+    z-index: 2;
+  }
+
+  .home-dock-orb {
+    width: 40px !important;
+    height: 40px !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--muted);
+  }
+
+  .bottom-nav-home.active .home-dock-orb {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  /* Rock-solid full-height Chat on mobile (no page bouncing, Telegram-style input row!) */
+  .chat-page {
+    height: calc(100dvh - 152px);
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  .chat-page .page-header p {
+    display: none;
+  }
+
+  .chat-page .page-header h1 {
+    font-size: 18px;
+  }
+
+  .chat-shell {
+    flex: 1;
+    height: auto !important;
+    min-height: 0;
+  }
+
+  .chat-input-bar {
+    flex-direction: row !important;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 10px;
+  }
+
+  .chat-input-bar .search-input {
+    min-width: 0;
+    flex: 1;
+    padding: 10px 13px;
+    font-size: 15px;
+  }
+
+  .chat-send-btn {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 12px;
+    flex-shrink: 0;
+    box-shadow: none !important;
+  }
+}

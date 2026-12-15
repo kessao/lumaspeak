@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles/main.css?v=19" />
+  <link rel="stylesheet" href="./styles/main.css?v=20" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -141,8 +141,12 @@
       <main id="view-root" class="view-root"></main>
     </div>
 
-    <!-- Bottom Tab Bar (Mobile — Centered Elevated Home) -->
+    <!-- Bottom Tab Bar (Mobile — Smooth Sculpted Wave Center Home) -->
     <nav class="bottom-nav" aria-label="Mobile navigation">
+      <svg class="bottom-nav-wave" viewBox="0 0 390 24" preserveAspectRatio="none" aria-hidden="true">
+        <path class="wave-fill" d="M0,24 L118,24 C150,24 162,2 195,2 C228,2 240,24 272,24 L390,24 Z"/>
+        <path class="wave-stroke" d="M0,23.5 L118,23.5 C150,23.5 162,2 195,2 C228,2 240,23.5 272,23.5 L390,23.5"/>
+      </svg>
       <button class="bottom-nav-item" data-tab="map">
         <span data-ico="map"></span>
         <small data-i18n="mobMap">Курс</small>
@@ -179,6 +183,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script type="module" src="./src/app.js?v=19"></script>
+  <script type="module" src="./src/app.js?v=20"></script>
 </body>
 </html>

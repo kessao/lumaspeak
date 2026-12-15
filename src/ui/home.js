@@ -34,7 +34,8 @@ export function renderHomeView(container, {
   onClaimQuests,
   onSendNudge,
   onOpenGate,
-  onSwitchProfile
+  onSwitchProfile,
+  onViewPartner
 }) {
   const lang = profile.lang || 'ru';
   const { current: rank } = getRank(profile.xp, lang);
@@ -285,7 +286,7 @@ export function renderHomeView(container, {
 
   container.querySelectorAll('[data-partner-card]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (btn.dataset.partnerCard === 'partner') onNavigate('chat');
+      if (btn.dataset.partnerCard === 'partner') onViewPartner?.(partner);
       else onNavigate('profile');
     });
   });

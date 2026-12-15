@@ -29,6 +29,7 @@ import { renderProfileView } from './ui/profile.js';
 import { startLessonArena } from './ui/lesson.js';
 import { startBlitz60 } from './ui/blitz.js';
 import { openCommandPalette } from './ui/palette.js';
+import { openPartnerProfileModal } from './ui/partner_modal.js';
 
 let root = loadRootState();
 const urlTab = new URLSearchParams(window.location.search).get('tab');
@@ -521,7 +522,20 @@ function renderCurrentTab() {
         showToast(lang === 'vi' ? `Đã gửi lời cổ vũ tới ${partner?.name || ''}!` : `Поддержка отправлена ${partner?.name || ''} в чат!`, 'success');
       },
       onOpenGate: () => { playClick(); openProfileGate(); },
-      onSwitchProfile: switchProfile
+      onSwitchProfile: switchProfile,
+      onViewPartner: (partnerObj) => {
+        playClick();
+        openPartnerProfileModal(paletteOverlay, {
+          partner: partnerObj,
+          lessons,
+          lang,
+          onOpenChat: () => { currentTab = 'chat'; renderCurrentTab(); },
+          onNudge: (p) => {
+            const btn = document.getElementById('home-btn-nudge');
+            if (btn) btn.click();
+          }
+        });
+      }
     });
   } else if (currentTab === 'map') {
     renderMapView(viewRoot, {
@@ -531,7 +545,22 @@ function renderCurrentTab() {
       srsSummary,
       onStartLesson: (lesson) => { playClick(); launchLesson(lesson); },
       onOpenReview: () => { playClick(); currentTab = 'review'; renderCurrentTab(); },
-      onSwitchProfile: (who) => { playClick(); currentTab = who === 'partner' ? 'chat' : 'profile'; renderCurrentTab(); }
+      onSwitchProfile: (who) => {
+        playClick();
+        if (who === 'partner') {
+          const partnerObj = Object.values(root.profiles).find((p) => p.id !== profile.id);
+          openPartnerProfileModal(paletteOverlay, {
+            partner: partnerObj,
+            lessons,
+            lang,
+            onOpenChat: () => { currentTab = 'chat'; renderCurrentTab(); },
+            onNudge: () => { currentTab = 'home'; renderCurrentTab(); }
+          });
+        } else {
+          currentTab = 'profile';
+          renderCurrentTab();
+        }
+      }
     });
   } else if (currentTab === 'stories') {
     renderStoriesAndPhonetics(viewRoot, {
@@ -948,7 +977,7 @@ document.getElementById('btn-hearts-info')?.addEventListener('click', () => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=20').then((reg) => {
+    navigator.serviceWorker.register('./sw.js?v=21').then((reg) => {
       reg.update();
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         subscribeToWebPush(activeProfile().id);

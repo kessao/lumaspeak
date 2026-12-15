@@ -20,7 +20,7 @@ export function renderProfileGate(overlay, { root, onSelectProfile, onCreateProf
             <img src="./assets/icon.svg" alt="LumaSpeak" class="gate-logo" />
             <div>
               <div class="gate-brand-name">Luma<span>Speak</span></div>
-              <div class="gate-brand-sub">English to Fluency • RU & VI</div>
+              <div class="gate-brand-sub">Английский для любимых • Tiếng Anh cho người thương</div>
             </div>
           </div>
 

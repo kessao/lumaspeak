@@ -2,7 +2,7 @@
 
 export const I18N = {
   ru: {
-    brandSub: 'Английский до автоматизма',
+    brandSub: 'Английский для любимых',
     navHome: 'Главная',
     navMap: 'Карта курса',
     navStories: 'Истории и Фонетика',
@@ -146,7 +146,7 @@ export const I18N = {
     ranks: ['Новичок', 'Стартёр', 'Практик', 'Грамматик', 'Автоматчик', 'Мастер A2', 'Легенда LumaSpeak']
   },
   vi: {
-    brandSub: 'Tiếng Anh phản xạ tự động',
+    brandSub: 'Tiếng Anh cho người thương',
     navHome: 'Trang chủ',
     navMap: 'Lộ trình học',
     navStories: 'Truyện & Phát âm',

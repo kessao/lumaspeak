@@ -581,22 +581,15 @@ a { color: inherit; text-decoration: none; }
   padding: 8px 0 14px;
 }
 
+/* Clean zig-zag path without stray center dashed line */
 .path-track::before {
-  content: '';
-  position: absolute;
-  top: 24px;
-  bottom: 36px;
-  left: 50%;
-  width: 2.5px;
-  transform: translateX(-50%);
-  background: repeating-linear-gradient(
-    to bottom,
-    var(--border) 0px,
-    var(--border) 7px,
-    transparent 7px,
-    transparent 15px
-  );
-  pointer-events: none;
+  display: none;
+}
+
+.path-node-wrap,
+.node-caption {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .path-row { position: relative; z-index: 1; transform: translateX(var(--offset-x, 0px)); }
@@ -1953,9 +1946,15 @@ body {
 }
 
 /* ==================== MOBILE IPHONE / SAFARI POLISH (v11) ==================== */
-html, body {
-  overflow-x: hidden;
-  max-width: 100vw;
+html {
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+}
+
+body {
+  overflow-x: clip;
+  max-width: 100%;
+  touch-action: pan-y;
 }
 
 .gate-overlay {
@@ -2338,9 +2337,9 @@ html, body {
 .notif-item-time { font-size: 11px; color: var(--muted); font-weight: 600; }
 .notif-item-text { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
 
-/* ==================== v23: FLAGSHIP DESIGN POLISH & NATIVE iOS BOTTOM BAR ==================== */
-html, body {
-  overscroll-behavior-y: none;
+/* ==================== v24: FLAGSHIP DESIGN POLISH & NATIVE iOS BOTTOM BAR ==================== */
+.app-shell {
+  overflow-x: clip;
 }
 
 /* Global luxury surface & card refinement */

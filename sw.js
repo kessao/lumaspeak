@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lumaspeak-v23';
+const CACHE_NAME = 'lumaspeak-v24';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

@@ -11,10 +11,14 @@ Zero external dependencies (Python 3 stdlib only):
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
+import http.cookies
 import json
 import os
 import socket
 import threading
+import time
 import urllib.parse
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -26,7 +30,68 @@ STATE_FILE = DATA_DIR / "progress.json"
 CHAT_FILE = DATA_DIR / "chat.json"
 LOCK = threading.Lock()
 PRESENCE: dict[str, dict] = {}
-import time
+ACCESS_CODE = os.environ.get("ACCESS_CODE", "").strip()
+
+
+def expected_auth_token() -> str:
+    if not ACCESS_CODE:
+        return ""
+    return hmac.new(ACCESS_CODE.encode("utf-8"), b"lumaspeak-auth-v1", hashlib.sha256).hexdigest()
+
+
+LOCK_SCREEN_HTML = """<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LumaSpeak — Private Access</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
+      font-family:'Plus Jakarta Sans',-apple-system,sans-serif;background:#0B0E14;color:#F8FAFC;
+      background-image:radial-gradient(ellipse 60% 45% at 50% 0%,rgba(225,29,72,.18),transparent 70%)}
+    .card{width:100%;max-width:400px;background:#141923;border:1px solid #252F42;border-radius:24px;
+      padding:32px 28px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+    .logo{width:54px;height:54px;border-radius:15px;margin-bottom:14px;box-shadow:0 8px 24px rgba(225,29,72,.35)}
+    h1{margin:0 0 6px;font-size:22px;font-weight:800;letter-spacing:-.4px}
+    h1 span{color:#F43F5E}
+    p{margin:0 0 22px;font-size:13.5px;color:#94A3B8;line-height:1.5}
+    input{width:100%;padding:13px 15px;border-radius:13px;border:1.5px solid #252F42;background:#1C2333;
+      color:#F8FAFC;font-family:inherit;font-size:15px;font-weight:600;outline:none;margin-bottom:12px}
+    input:focus{border-color:#F43F5E;box-shadow:0 0 0 4px rgba(244,63,94,.16)}
+    button{width:100%;padding:13px;border:none;border-radius:13px;background:#E11D48;color:#fff;
+      font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 0 #BE123C}
+    button:active{transform:translateY(2px);box-shadow:0 1px 0 #BE123C}
+    .err{color:#FDA4AF;font-size:13px;font-weight:600;margin-top:12px;min-height:18px}
+  </style>
+</head>
+<body>
+  <form class="card" id="f">
+    <img src="/assets/icon.svg" alt="LumaSpeak" class="logo" />
+    <h1>Luma<span>Speak</span></h1>
+    <p>Закрытый доступ для Alex &amp; Miu<br/>Quyền truy cập riêng tư</p>
+    <input type="password" id="code" placeholder="Пароль / Mật khẩu..." autocomplete="current-password" required autofocus />
+    <button type="submit">Войти / Đăng nhập</button>
+    <div class="err" id="err"></div>
+  </form>
+  <script>
+    document.getElementById('f').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('err');
+      err.textContent = '';
+      const res = await fetch('/auth/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ code: document.getElementById('code').value })
+      });
+      if (res.ok) location.reload();
+      else err.textContent = 'Неверный пароль / Sai mật khẩu';
+    });
+  </script>
+</body>
+</html>"""
 
 
 def merge_roots(existing: dict | None, incoming: dict | None) -> dict:
@@ -160,8 +225,39 @@ class LumaHandler(SimpleHTTPRequestHandler):
         raw = self.rfile.read(length)
         return json.loads(raw.decode("utf-8"))
 
+    def is_authorized(self) -> bool:
+        if not ACCESS_CODE:
+            return True
+        raw_cookie = self.headers.get("Cookie", "")
+        if not raw_cookie:
+            return False
+        jar = http.cookies.SimpleCookie()
+        try:
+            jar.load(raw_cookie)
+        except Exception:
+            return False
+        morsel = jar.get("luma_auth")
+        if not morsel:
+            return False
+        return hmac.compare_digest(morsel.value, expected_auth_token())
+
+    def send_lock_screen(self):
+        body = LOCK_SCREEN_HTML.encode("utf-8")
+        self.send_response(401)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         path = self.path.split("?")[0]
+        if path not in ("/assets/icon.svg", "/manifest.json") and not self.is_authorized():
+            if path.startswith("/api/"):
+                self.send_json(401, {"error": "Unauthorized"})
+            else:
+                self.send_lock_screen()
+            return
         if path == "/api/state":
             with LOCK:
                 data = read_json(STATE_FILE, {})
@@ -190,6 +286,32 @@ class LumaHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?")[0]
+        if path == "/auth/login":
+            try:
+                body = self.read_body_json()
+                code = (body.get("code") or "").strip()
+                if ACCESS_CODE and hmac.compare_digest(code, ACCESS_CODE):
+                    token = expected_auth_token()
+                    resp = json.dumps({"ok": True}).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header(
+                        "Set-Cookie",
+                        f"luma_auth={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000"
+                    )
+                    self.send_header("Content-Length", str(len(resp)))
+                    self.end_headers()
+                    self.wfile.write(resp)
+                else:
+                    self.send_json(401, {"error": "Invalid code"})
+            except Exception as exc:
+                self.send_json(400, {"error": str(exc)})
+            return
+
+        if not self.is_authorized():
+            self.send_json(401, {"error": "Unauthorized"})
+            return
+
         if path == "/api/state":
             try:
                 incoming = self.read_body_json()

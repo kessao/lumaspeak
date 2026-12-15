@@ -40,19 +40,22 @@ def supabase_enabled() -> bool:
     return bool(SUPABASE_URL and SUPABASE_KEY)
 
 
+def supabase_headers(extra: dict | None = None) -> dict:
+    headers = {"apikey": SUPABASE_KEY}
+    # Legacy JWT keys (eyJ...) also use Authorization Bearer; new sb_secret_/sb_publishable_ keys use apikey only
+    if SUPABASE_KEY.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {SUPABASE_KEY}"
+    if extra:
+        headers.update(extra)
+    return headers
+
+
 def supabase_get(key: str):
     if not supabase_enabled():
         return None
     try:
         url = f"{SUPABASE_URL}/rest/v1/lumaspeak_kv?key=eq.{urllib.parse.quote(key)}&select=value"
-        req = urllib.request.Request(
-            url,
-            headers={
-                "apikey": SUPABASE_KEY,
-                "Authorization": f"Bearer {SUPABASE_KEY}",
-                "Accept": "application/json",
-            },
-        )
+        req = urllib.request.Request(url, headers=supabase_headers({"Accept": "application/json"}))
         with urllib.request.urlopen(req, timeout=6) as resp:
             rows = json.loads(resp.read().decode("utf-8"))
             if isinstance(rows, list) and rows:
@@ -72,12 +75,10 @@ def supabase_set(key: str, value):
             url,
             data=payload,
             method="POST",
-            headers={
-                "apikey": SUPABASE_KEY,
-                "Authorization": f"Bearer {SUPABASE_KEY}",
+            headers=supabase_headers({
                 "Content-Type": "application/json",
                 "Prefer": "resolution=merge-duplicates",
-            },
+            }),
         )
         with urllib.request.urlopen(req, timeout=6):
             pass

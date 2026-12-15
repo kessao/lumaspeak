@@ -5,12 +5,56 @@ import { icon, avatarBadge, flagIcon } from './icons.js';
 const CHAT_STORAGE_KEY = 'lumaspeak_chat_v1';
 const chatChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lumaspeak_chat') : null;
 
-const OFFLINE_PHRASES = [
-  { ru: 'Привет! Как дела?', vi: 'Chào em! Hôm nay em thế nào?', en: 'Hi! How are you doing?' },
-  { ru: 'Пойдём учить английский вместе!', vi: 'Cùng nhau học tiếng Anh nhé!', en: "Let's study English together!" },
+const COUPLE_PHRASES_P1 = [
+  { ru: 'Привет! Как ты?', vi: 'Chào em! Hôm nay em thế nào?', en: 'Hi! How are you doing?' },
+  { ru: 'Пойдём учить английский вместе!', vi: 'Cùng anh học tiếng Anh nhé em!', en: "Let's study English together!" },
   { ru: 'Я тебя люблю', vi: 'Anh yêu em', en: 'I love you' },
-  { ru: 'Ты молодец!', vi: 'Em giỏi lắm!', en: 'You are doing great!' }
+  { ru: 'Скучаю по тебе', vi: 'Anh nhớ em', en: 'I miss you' },
+  { ru: 'Ты большая молодец!', vi: 'Em giỏi lắm!', en: 'You are doing amazing!' }
 ];
+
+const COUPLE_PHRASES_P2 = [
+  { vi: 'Chào anh! Hôm nay anh thế nào?', ru: 'Привет! Как у тебя сегодня дела?', en: 'Hi! How are you doing today?' },
+  { vi: 'Cùng em học tiếng Anh nhé!', ru: 'Пойдём учить английский вместе!', en: "Let's study English together!" },
+  { vi: 'Em yêu anh', ru: 'Я тебя люблю', en: 'I love you' },
+  { vi: 'Em nhớ anh', ru: 'Я скучаю по тебе', en: 'I miss you' },
+  { vi: 'Anh giỏi lắm!', ru: 'Ты большой молодец!', en: 'You are doing amazing!' }
+];
+
+function naturalizeCoupleTranslation(translated, targetLang, senderId) {
+  if (!translated) return translated;
+  let out = translated;
+
+  if (targetLang === 'vi') {
+    const selfPronoun = senderId === 'p1' ? 'anh' : 'em';
+    const otherPronoun = senderId === 'p1' ? 'em' : 'anh';
+    const capSelf = selfPronoun[0].toUpperCase() + selfPronoun.slice(1);
+    const capOther = otherPronoun[0].toUpperCase() + otherPronoun.slice(1);
+
+    // Replace stiff machine-translated pronouns (tôi/mình -> anh/em, bạn/cậu -> em/anh)
+    out = out
+      .replace(/(^|[^\p{L}])Tôi(?=[^\p{L}]|$)/gu, `$1${capSelf}`)
+      .replace(/(^|[^\p{L}])tôi(?=[^\p{L}]|$)/gu, `$1${selfPronoun}`)
+      .replace(/(^|[^\p{L}])Mình(?=[^\p{L}]|$)/gu, `$1${capSelf}`)
+      .replace(/(^|[^\p{L}])mình(?=[^\p{L}]|$)/gu, `$1${selfPronoun}`)
+      .replace(/(^|[^\p{L}])Bạn(?=[^\p{L}]|$)/gu, `$1${capOther}`)
+      .replace(/(^|[^\p{L}])bạn(?=[^\p{L}]|$)/gu, `$1${otherPronoun}`)
+      .replace(/(^|[^\p{L}])Cậu(?=[^\p{L}]|$)/gu, `$1${capOther}`)
+      .replace(/(^|[^\p{L}])cậu(?=[^\p{L}]|$)/gu, `$1${otherPronoun}`);
+  } else if (targetLang === 'ru') {
+    // Soften formal Russian "Вы/Вас/Вам/Ваш" into warm intimate "ты/тебя/тебе/твой"
+    out = out
+      .replace(/(^|[^\p{L}])Вы(?=[^\p{L}]|$)/gu, '$1Ты')
+      .replace(/(^|[^\p{L}])вы(?=[^\p{L}]|$)/gu, '$1ты')
+      .replace(/(^|[^\p{L}])Вас(?=[^\p{L}]|$)/gu, '$1Тебя')
+      .replace(/(^|[^\p{L}])вас(?=[^\p{L}]|$)/gu, '$1тебя')
+      .replace(/(^|[^\p{L}])Вам(?=[^\p{L}]|$)/gu, '$1Тебе')
+      .replace(/(^|[^\p{L}])вам(?=[^\p{L}]|$)/gu, '$1тебе')
+      .replace(/(^|[^\p{L}])Ваш(?=[^\p{L}]|$)/gu, '$1Твой')
+      .replace(/(^|[^\p{L}])ваш(?=[^\p{L}]|$)/gu, '$1твой');
+  }
+  return out;
+}
 
 function detectLang(text) {
   if (/[а-яА-ЯёЁ]/.test(text)) return 'ru';
@@ -18,10 +62,11 @@ function detectLang(text) {
   return 'en';
 }
 
-async function freeTranslateText(text, source, target) {
+async function freeTranslateText(text, source, target, senderId = 'p1') {
   if (!text.trim() || source === target) return text;
   const low = text.trim().toLowerCase();
-  const hit = OFFLINE_PHRASES.find((p) =>
+  const bank = senderId === 'p2' ? [...COUPLE_PHRASES_P2, ...COUPLE_PHRASES_P1] : [...COUPLE_PHRASES_P1, ...COUPLE_PHRASES_P2];
+  const hit = bank.find((p) =>
     p.ru.toLowerCase() === low || p.vi.toLowerCase() === low || p.en.toLowerCase() === low
   );
   if (hit && hit[target]) return hit[target];
@@ -34,7 +79,7 @@ async function freeTranslateText(text, source, target) {
     });
     if (res.ok) {
       const data = await res.json();
-      if (data.translated) return data.translated;
+      if (data.translated) return naturalizeCoupleTranslation(data.translated, target, senderId);
     }
   } catch {}
 
@@ -44,7 +89,9 @@ async function freeTranslateText(text, source, target) {
     if (res.ok) {
       const data = await res.json();
       const tText = data?.responseData?.translatedText || '';
-      if (tText && !tText.toUpperCase().includes('MYMEMORY WARNING')) return tText.trim();
+      if (tText && !tText.toUpperCase().includes('MYMEMORY WARNING')) {
+        return naturalizeCoupleTranslation(tText.trim(), target, senderId);
+      }
     }
   } catch {}
 
@@ -143,8 +190,8 @@ export function renderChatView(container, { root, profile, onSaveVocab }) {
     const partnerLang = srcLang === 'ru' ? 'vi' : 'ru';
 
     const [partnerTrans, enTrans] = await Promise.all([
-      freeTranslateText(clean, srcLang, partnerLang),
-      srcLang === 'en' ? Promise.resolve(clean) : freeTranslateText(clean, srcLang, 'en')
+      freeTranslateText(clean, srcLang, partnerLang, profile.id),
+      srcLang === 'en' ? Promise.resolve(clean) : freeTranslateText(clean, srcLang, 'en', profile.id)
     ]);
 
     const msg = {
@@ -295,7 +342,7 @@ export function renderChatView(container, { root, profile, onSaveVocab }) {
           </div>
 
           <div class="chat-quick-bar">
-            ${OFFLINE_PHRASES.map((p) => {
+            ${(profile.id === 'p2' || lang === 'vi' ? COUPLE_PHRASES_P2 : COUPLE_PHRASES_P1).map((p) => {
               const txt = lang === 'vi' ? p.vi : p.ru;
               return `<button class="chat-quick-chip" data-quick="${encodeURIComponent(txt)}">${txt}</button>`;
             }).join('')}

@@ -1951,3 +1951,152 @@ body {
 @media (max-width: 760px) {
   .partner-topbar-pill { display: none; }
 }
+
+/* ==================== MOBILE IPHONE / SAFARI POLISH (v11) ==================== */
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+.gate-overlay {
+  align-items: flex-start;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+}
+
+.gate-shell {
+  margin: auto;
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    padding: 9px 12px;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .topbar-brand-mobile {
+    display: flex;
+    gap: 6px;
+    font-size: 15.5px;
+    flex-shrink: 0;
+  }
+
+  .topbar-brand-mobile span {
+    display: none;
+  }
+
+  .topbar-stats {
+    gap: 5px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  #btn-open-gate,
+  #btn-sound {
+    display: none;
+  }
+
+  .lang-toggle-btn {
+    padding: 5px 8px;
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .stat-pill {
+    padding: 5px 8px;
+    font-size: 12.5px;
+    gap: 4px;
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+
+  /* Compact 2-column Profile Gate on mobile so Alex & Miu fit on 1 screen cleanly */
+  .gate-card {
+    padding: 22px 16px;
+    border-radius: 22px;
+  }
+
+  .gate-brand {
+    margin-bottom: 12px;
+  }
+
+  .gate-title {
+    font-size: 19px;
+    line-height: 1.25;
+  }
+
+  .gate-sub {
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+
+  .gate-profiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .gate-profile-tile {
+    padding: 14px 10px;
+    border-radius: 16px;
+    gap: 5px;
+  }
+
+  .gate-tile-name {
+    font-size: 15px;
+  }
+
+  .gate-tile-stats {
+    gap: 6px;
+    font-size: 11px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .gate-tile-cta {
+    font-size: 12.5px;
+    padding: 7px 8px;
+  }
+
+  .gate-add-tile {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .gate-add-circle {
+    width: 34px;
+    height: 34px;
+  }
+
+  .view-root {
+    padding: 14px 12px 24px;
+  }
+
+  .hero-card {
+    padding: 18px 16px;
+    border-radius: 20px;
+  }
+
+  .hero-title {
+    font-size: 20px;
+  }
+
+  .card {
+    padding: 15px 14px;
+    border-radius: 16px;
+  }
+
+  .bento-mini-actions {
+    gap: 6px;
+  }
+
+  .bento-mini-actions .btn {
+    padding: 8px 10px;
+    font-size: 12.5px;
+  }
+}

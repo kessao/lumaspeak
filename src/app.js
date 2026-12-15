@@ -13,7 +13,7 @@ import {
 } from './engine/state.js';
 import { getSrsSummary, getAllCards } from './engine/srs.js';
 import { sendPresencePing, getPartnerStatus, subscribePresence } from './engine/presence.js';
-import { setSoundEnabled, playClick, playVictory } from './engine/audio.js';
+import { setSoundEnabled, playClick, playVictory, playCombo } from './engine/audio.js';
 import { t } from './i18n/translations.js';
 import { icon, flagIcon, avatarBadge } from './ui/icons.js';
 import { renderProfileGate } from './ui/gate.js';
@@ -33,6 +33,8 @@ import { openCommandPalette } from './ui/palette.js';
 let root = loadRootState();
 let currentTab = 'home';
 let lessonOpen = false;
+let lastSeenChatTs = Number(localStorage.getItem('lumaspeak_last_chat_ts') || Date.now());
+let unreadChatCount = 0;
 
 // Study Focus Timer state (10-min Pomodoro sprint)
 let focusRunning = false;
@@ -455,7 +457,22 @@ function renderCurrentTab() {
           renderCurrentTab();
         }
       },
-      onUpdateSettings: (patch) => {
+      onUpdateSettings: async (patch) => {
+        if ('_requestNotifs' in patch) {
+          if (typeof Notification === 'undefined') {
+            showToast(lang === 'vi' ? 'Trình duyệt không hỗ trợ thông báo' : 'Браузер не поддерживает уведомления', 'error');
+            return;
+          }
+          const perm = await Notification.requestPermission();
+          if (perm === 'granted') {
+            showToast(lang === 'vi' ? 'Đã bật thông báo!' : 'Уведомления включены!', 'success');
+            new Notification('LumaSpeak', { body: lang === 'vi' ? 'Thông báo đã sẵn sàng!' : 'Уведомления успешно подключены!', icon: './assets/icon.svg' });
+            renderCurrentTab();
+          } else {
+            showToast(lang === 'vi' ? 'Bạn đã chặn quyền thông báo' : 'Доступ к уведомлениям отклонён', 'error');
+          }
+          return;
+        }
         if ('_rootShowGate' in patch) root.showProfileGate = patch._rootShowGate;
         else if ('_rootSound' in patch) { root.soundEnabled = patch._rootSound; applySound(); }
         else Object.assign(profile, patch);
@@ -606,7 +623,51 @@ async function syncFromServer() {
   }
 }
 
+function updateChatBadges() {
+  const navB = document.getElementById('nav-chat-badge');
+  const mobB = document.getElementById('mobile-chat-badge');
+  [navB, mobB].forEach((b) => {
+    if (!b) return;
+    if (unreadChatCount > 0) {
+      b.textContent = unreadChatCount;
+      b.classList.remove('hidden');
+    } else {
+      b.classList.add('hidden');
+    }
+  });
+}
+
+async function pollChatNotifications() {
+  try {
+    const res = await fetch('./api/chat', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const msgs = data.messages || [];
+    const me = activeProfile();
+    const fresh = msgs.filter((m) => m.senderId !== me.id && (m.ts || 0) > lastSeenChatTs);
+    if (fresh.length > 0) {
+      const latest = fresh[fresh.length - 1];
+      lastSeenChatTs = latest.ts || Date.now();
+      localStorage.setItem('lumaspeak_last_chat_ts', String(lastSeenChatTs));
+      if (currentTab !== 'chat') {
+        unreadChatCount += fresh.length;
+        updateChatBadges();
+        playCombo();
+        const preview = latest.partnerTrans || latest.text;
+        showToast(`${latest.senderName}: ${preview}`, 'info');
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          new Notification(`LumaSpeak • ${latest.senderName}`, {
+            body: preview,
+            icon: './assets/icon.svg'
+          });
+        }
+      }
+    }
+  } catch {}
+}
+
 setInterval(syncFromServer, 8000);
+setInterval(pollChatNotifications, 5000);
 setInterval(() => {
   sendPresencePing({ profileId: activeProfile().id, typing: false, tab: currentTab });
 }, 4000);
@@ -616,6 +677,12 @@ document.querySelectorAll('[data-tab]').forEach((btn) => {
   btn.addEventListener('click', () => {
     playClick();
     currentTab = btn.dataset.tab;
+    if (currentTab === 'chat') {
+      unreadChatCount = 0;
+      lastSeenChatTs = Date.now();
+      localStorage.setItem('lumaspeak_last_chat_ts', String(lastSeenChatTs));
+      updateChatBadges();
+    }
     sendPresencePing({ profileId: activeProfile().id, typing: false, tab: currentTab });
     renderCurrentTab();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -683,7 +750,7 @@ document.getElementById('btn-hearts-info')?.addEventListener('click', () => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=12').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=14').then((reg) => reg.update()).catch(() => {});
   });
 }
 

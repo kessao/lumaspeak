@@ -163,6 +163,18 @@ export function renderProfileView(container, {
         <div class="card settings-card">
           <div class="setting-row">
             <div>
+              <div class="setting-title">${lang === 'vi' ? 'Thông báo tin nhắn mới' : 'Уведомления о сообщениях'}</div>
+              <div class="muted-sm">${lang === 'vi' ? 'Hiện thông báo khi người ấy nhắn tin hoặc cổ vũ' : 'Показывать пуш-уведомление, когда партнёр пишет или подбадривает'}</div>
+            </div>
+            <button class="btn btn-outline btn-sm" id="btn-enable-notifs">
+              ${typeof Notification !== 'undefined' && Notification.permission === 'granted'
+                ? (lang === 'vi' ? 'Đã bật' : 'Включены')
+                : (lang === 'vi' ? 'Bật thông báo' : 'Включить')}
+            </button>
+          </div>
+
+          <div class="setting-row">
+            <div>
               <div class="setting-title">${lang === 'vi' ? 'Âm thanh hiệu ứng' : 'Звуковые эффекты'}</div>
               <div class="muted-sm">${lang === 'vi' ? 'Bật / tắt âm thanh khi trả lời đúng hoặc sai' : 'Включить или отключить звуки ответов'}</div>
             </div>
@@ -279,6 +291,7 @@ export function renderProfileView(container, {
   container.querySelector('#btn-copy-code').addEventListener('click', onCopySyncCode);
   container.querySelector('#btn-paste-code').addEventListener('click', onPasteSyncCode);
 
+  container.querySelector('#btn-enable-notifs')?.addEventListener('click', () => onUpdateSettings({ _requestNotifs: true }));
   container.querySelector('#set-sound').addEventListener('change', (e) => onUpdateSettings({ _rootSound: e.target.checked }));
   container.querySelector('#set-gate').addEventListener('change', (e) => onUpdateSettings({ _rootShowGate: e.target.checked }));
   container.querySelector('#set-tts-rate').addEventListener('change', (e) => onUpdateSettings({ ttsRate: Number(e.target.value) }));

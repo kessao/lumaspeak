@@ -33,7 +33,35 @@ PRESENCE: dict[str, dict] = {}
 ACCESS_CODE = os.environ.get("ACCESS_CODE", "").strip()
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "").strip()
+TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN", "").strip()
+TG_CHAT_ALEX = os.environ.get("TG_CHAT_ALEX", "").strip()
+TG_CHAT_MIU = os.environ.get("TG_CHAT_MIU", "").strip()
 MEM_CACHE: dict[str, object] = {}
+
+
+def send_telegram_notify(target_profile_id: str, text: str):
+    if not TG_BOT_TOKEN:
+        return
+    chat_id = TG_CHAT_ALEX if target_profile_id == "p1" else TG_CHAT_MIU if target_profile_id == "p2" else ""
+    if not chat_id:
+        return
+    try:
+        url = f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage"
+        payload = json.dumps({
+            "chat_id": chat_id,
+            "text": text,
+            "disable_web_page_preview": True
+        }, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            method="POST",
+            headers={"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(req, timeout=5):
+            pass
+    except Exception:
+        pass
 
 
 def supabase_enabled() -> bool:
@@ -421,6 +449,19 @@ class LumaHandler(SimpleHTTPRequestHandler):
                             msgs.append(payload)
                             msgs = msgs[-200:]
                             write_json(CHAT_FILE, msgs)
+                            # Push Telegram notification to the partner if configured
+                            sender_id = payload.get("senderId")
+                            target_id = "p2" if sender_id == "p1" else "p1"
+                            sender_name = payload.get("senderName", "Partner")
+                            orig = payload.get("text", "")
+                            trans = payload.get("partnerTrans", "")
+                            en = payload.get("enTrans", "")
+                            tg_msg = f"LumaSpeak • {sender_name}:\n{orig}"
+                            if trans:
+                                tg_msg += f"\n→ {trans}"
+                            if en:
+                                tg_msg += f"\nEN: {en}"
+                            threading.Thread(target=send_telegram_notify, args=(target_id, tg_msg), daemon=True).start()
                     else:
                         raise ValueError("Invalid chat payload")
                 self.send_json(200, {"messages": msgs[-120:]})

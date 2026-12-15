@@ -11,6 +11,7 @@ Zero external dependencies (Python 3 stdlib only):
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import hmac
 import http.cookies
@@ -24,44 +25,89 @@ import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+try:
+    from pywebpush import webpush, WebPushException
+    from py_vapid import Vapid
+    from cryptography.hazmat.primitives import serialization
+    WEBPUSH_AVAILABLE = True
+except Exception:
+    WEBPUSH_AVAILABLE = False
+
 ROOT_DIR = Path(__file__).resolve().parent
 DATA_DIR = ROOT_DIR / "data"
 STATE_FILE = DATA_DIR / "progress.json"
 CHAT_FILE = DATA_DIR / "chat.json"
+VAPID_FILE = DATA_DIR / "vapid.json"
+SUBS_FILE = DATA_DIR / "push_subs.json"
 LOCK = threading.Lock()
 PRESENCE: dict[str, dict] = {}
 ACCESS_CODE = os.environ.get("ACCESS_CODE", "").strip()
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "").strip()
-TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN", "").strip()
-TG_CHAT_ALEX = os.environ.get("TG_CHAT_ALEX", "").strip()
-TG_CHAT_MIU = os.environ.get("TG_CHAT_MIU", "").strip()
 MEM_CACHE: dict[str, object] = {}
 
 
-def send_telegram_notify(target_profile_id: str, text: str):
-    if not TG_BOT_TOKEN:
-        return
-    chat_id = TG_CHAT_ALEX if target_profile_id == "p1" else TG_CHAT_MIU if target_profile_id == "p2" else ""
-    if not chat_id:
-        return
-    try:
-        url = f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage"
-        payload = json.dumps({
-            "chat_id": chat_id,
-            "text": text,
-            "disable_web_page_preview": True
-        }, ensure_ascii=False).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=payload,
-            method="POST",
-            headers={"Content-Type": "application/json"}
+def get_or_create_vapid() -> dict | None:
+    if not WEBPUSH_AVAILABLE:
+        return None
+    with LOCK:
+        existing = read_json(VAPID_FILE, None)
+        if isinstance(existing, dict) and existing.get("privatePem") and existing.get("publicKey"):
+            return existing
+        vapid = Vapid()
+        vapid.generate_keys()
+        priv_pem = vapid.private_pem().decode("utf-8")
+        raw_pub = vapid.public_key.public_bytes(
+            encoding=serialization.Encoding.X962,
+            format=serialization.PublicFormat.UncompressedPoint,
         )
-        with urllib.request.urlopen(req, timeout=5):
+        pub_b64 = base64.urlsafe_b64encode(raw_pub).rstrip(b"=").decode("ascii")
+        pair = {"privatePem": priv_pem, "publicKey": pub_b64}
+        write_json(VAPID_FILE, pair)
+        return pair
+
+
+def send_web_push_to_partner(target_profile_id: str, title: str, body: str):
+    if not WEBPUSH_AVAILABLE:
+        return
+    vapid = get_or_create_vapid()
+    if not vapid:
+        return
+    with LOCK:
+        subs_map = read_json(SUBS_FILE, {})
+        target_subs = list(subs_map.get(target_profile_id, []))
+    if not target_subs:
+        return
+
+    payload = json.dumps({"title": title, "body": body, "url": "./?tab=chat"}, ensure_ascii=False)
+    expired_endpoints = set()
+
+    for sub in target_subs:
+        try:
+            webpush(
+                subscription_info=sub,
+                data=payload,
+                vapid_private_key=vapid["privatePem"],
+                vapid_claims={"sub": "mailto:lumaspeak@example.com"},
+                ttl=86400,
+            )
+        except WebPushException as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status in (404, 410):
+                ep = sub.get("endpoint")
+                if ep:
+                    expired_endpoints.add(ep)
+        except Exception:
             pass
-    except Exception:
-        pass
+
+    if expired_endpoints:
+        with LOCK:
+            subs_map = read_json(SUBS_FILE, {})
+            subs_map[target_profile_id] = [
+                s for s in subs_map.get(target_profile_id, [])
+                if s.get("endpoint") not in expired_endpoints
+            ]
+            write_json(SUBS_FILE, subs_map)
 
 
 def supabase_enabled() -> bool:
@@ -227,8 +273,20 @@ def merge_roots(existing: dict | None, incoming: dict | None) -> dict:
     return merged
 
 
+def kv_key_for_path(path: Path) -> str:
+    if path == STATE_FILE:
+        return "state"
+    if path == CHAT_FILE:
+        return "chat"
+    if path == VAPID_FILE:
+        return "vapid_keys"
+    if path == SUBS_FILE:
+        return "push_subs"
+    return path.stem
+
+
 def read_json(path: Path, default):
-    kv_key = "state" if path == STATE_FILE else "chat"
+    kv_key = kv_key_for_path(path)
     if kv_key in MEM_CACHE:
         return MEM_CACHE[kv_key]
     if supabase_enabled():
@@ -247,7 +305,7 @@ def read_json(path: Path, default):
 
 
 def write_json(path: Path, data):
-    kv_key = "state" if path == STATE_FILE else "chat"
+    kv_key = kv_key_for_path(path)
     MEM_CACHE[kv_key] = data
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -366,6 +424,31 @@ class LumaHandler(SimpleHTTPRequestHandler):
                 msgs = read_json(CHAT_FILE, [])
             self.send_json(200, {"messages": msgs[-120:]})
             return
+        if path == "/api/push/public-key":
+            vapid = get_or_create_vapid()
+            if vapid:
+                self.send_json(200, {"publicKey": vapid["publicKey"]})
+            else:
+                self.send_json(503, {"error": "WebPush library not installed"})
+            return
+        if path == "/api/push/subscribe":
+            try:
+                body = self.read_body_json()
+                pid = body.get("profileId")
+                sub = body.get("subscription")
+                if not pid or not isinstance(sub, dict) or not sub.get("endpoint"):
+                    raise ValueError("Invalid subscription")
+                with LOCK:
+                    subs_map = read_json(SUBS_FILE, {})
+                    lst = [s for s in subs_map.get(pid, []) if s.get("endpoint") != sub["endpoint"]]
+                    lst.append(sub)
+                    subs_map[pid] = lst[-6:]
+                    write_json(SUBS_FILE, subs_map)
+                self.send_json(200, {"ok": True})
+            except Exception as exc:
+                self.send_json(400, {"error": str(exc)})
+            return
+
         if path == "/api/presence":
             now = time.time()
             with LOCK:
@@ -449,22 +532,37 @@ class LumaHandler(SimpleHTTPRequestHandler):
                             msgs.append(payload)
                             msgs = msgs[-200:]
                             write_json(CHAT_FILE, msgs)
-                            # Push Telegram notification to the partner if configured
+                            # Send native Web Push to partner (works even when browser/app is closed!)
                             sender_id = payload.get("senderId")
                             target_id = "p2" if sender_id == "p1" else "p1"
                             sender_name = payload.get("senderName", "Partner")
-                            orig = payload.get("text", "")
-                            trans = payload.get("partnerTrans", "")
-                            en = payload.get("enTrans", "")
-                            tg_msg = f"LumaSpeak • {sender_name}:\n{orig}"
-                            if trans:
-                                tg_msg += f"\n→ {trans}"
-                            if en:
-                                tg_msg += f"\nEN: {en}"
-                            threading.Thread(target=send_telegram_notify, args=(target_id, tg_msg), daemon=True).start()
+                            preview = payload.get("partnerTrans") or payload.get("text", "")
+                            threading.Thread(
+                                target=send_web_push_to_partner,
+                                args=(target_id, f"LumaSpeak • {sender_name}", preview),
+                                daemon=True
+                            ).start()
                     else:
                         raise ValueError("Invalid chat payload")
                 self.send_json(200, {"messages": msgs[-120:]})
+            except Exception as exc:
+                self.send_json(400, {"error": str(exc)})
+            return
+
+        if path == "/api/push/subscribe":
+            try:
+                body = self.read_body_json()
+                pid = body.get("profileId")
+                sub = body.get("subscription")
+                if not pid or not isinstance(sub, dict) or not sub.get("endpoint"):
+                    raise ValueError("Invalid subscription")
+                with LOCK:
+                    subs_map = read_json(SUBS_FILE, {})
+                    lst = [s for s in subs_map.get(pid, []) if s.get("endpoint") != sub["endpoint"]]
+                    lst.append(sub)
+                    subs_map[pid] = lst[-6:]
+                    write_json(SUBS_FILE, subs_map)
+                self.send_json(200, {"ok": True})
             except Exception as exc:
                 self.send_json(400, {"error": str(exc)})
             return

@@ -31,10 +31,45 @@ import { startBlitz60 } from './ui/blitz.js';
 import { openCommandPalette } from './ui/palette.js';
 
 let root = loadRootState();
-let currentTab = 'home';
+const urlTab = new URLSearchParams(window.location.search).get('tab');
+let currentTab = ['home', 'map', 'stories', 'duo', 'chat', 'review', 'dictionary', 'profile'].includes(urlTab) ? urlTab : 'home';
 let lessonOpen = false;
 let lastSeenChatTs = Number(localStorage.getItem('lumaspeak_last_chat_ts') || Date.now());
 let unreadChatCount = 0;
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+
+async function subscribeToWebPush(profileId) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const keyRes = await fetch('./api/push/public-key', { cache: 'no-store' });
+    if (!keyRes.ok) return false;
+    const { publicKey } = await keyRes.json();
+    if (!publicKey) return false;
+
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey)
+      });
+    }
+    const saveRes = await fetch('./api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profileId, subscription: sub.toJSON() })
+    });
+    return saveRes.ok;
+  } catch {
+    return false;
+  }
+}
 
 // Study Focus Timer state (10-min Pomodoro sprint)
 let focusRunning = false;
@@ -184,6 +219,9 @@ function switchProfile(profileId) {
   root.activeProfileId = profileId;
   saveRootState(root);
   sendPresencePing({ profileId, typing: false, tab: currentTab });
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    subscribeToWebPush(profileId);
+  }
   renderCurrentTab();
 }
 
@@ -465,8 +503,13 @@ function renderCurrentTab() {
           }
           const perm = await Notification.requestPermission();
           if (perm === 'granted') {
-            showToast(lang === 'vi' ? 'Đã bật thông báo!' : 'Уведомления включены!', 'success');
-            new Notification('LumaSpeak', { body: lang === 'vi' ? 'Thông báo đã sẵn sàng!' : 'Уведомления успешно подключены!', icon: './assets/icon.svg' });
+            const subscribed = await subscribeToWebPush(profile.id);
+            showToast(
+              subscribed
+                ? (lang === 'vi' ? 'Đã bật thông báo nền (Push)!' : 'Фоновые пуш-уведомления включены!')
+                : (lang === 'vi' ? 'Đã bật thông báo!' : 'Уведомления включены!'),
+              'success'
+            );
             renderCurrentTab();
           } else {
             showToast(lang === 'vi' ? 'Bạn đã chặn quyền thông báo' : 'Доступ к уведомлениям отклонён', 'error');
@@ -750,7 +793,20 @@ document.getElementById('btn-hearts-info')?.addEventListener('click', () => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=14').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=15').then((reg) => {
+      reg.update();
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        subscribeToWebPush(activeProfile().id);
+      }
+    }).catch(() => {});
+  });
+  navigator.serviceWorker.addEventListener('message', (ev) => {
+    if (ev.data?.type === 'open-tab' && ev.data.tab) {
+      currentTab = ev.data.tab;
+      unreadChatCount = 0;
+      updateChatBadges();
+      renderCurrentTab();
+    }
   });
 }
 

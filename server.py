@@ -31,6 +31,58 @@ CHAT_FILE = DATA_DIR / "chat.json"
 LOCK = threading.Lock()
 PRESENCE: dict[str, dict] = {}
 ACCESS_CODE = os.environ.get("ACCESS_CODE", "").strip()
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "").strip()
+MEM_CACHE: dict[str, object] = {}
+
+
+def supabase_enabled() -> bool:
+    return bool(SUPABASE_URL and SUPABASE_KEY)
+
+
+def supabase_get(key: str):
+    if not supabase_enabled():
+        return None
+    try:
+        url = f"{SUPABASE_URL}/rest/v1/lumaspeak_kv?key=eq.{urllib.parse.quote(key)}&select=value"
+        req = urllib.request.Request(
+            url,
+            headers={
+                "apikey": SUPABASE_KEY,
+                "Authorization": f"Bearer {SUPABASE_KEY}",
+                "Accept": "application/json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            rows = json.loads(resp.read().decode("utf-8"))
+            if isinstance(rows, list) and rows:
+                return rows[0].get("value")
+    except Exception:
+        pass
+    return None
+
+
+def supabase_set(key: str, value):
+    if not supabase_enabled():
+        return
+    try:
+        url = f"{SUPABASE_URL}/rest/v1/lumaspeak_kv"
+        payload = json.dumps({"key": key, "value": value}, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            method="POST",
+            headers={
+                "apikey": SUPABASE_KEY,
+                "Authorization": f"Bearer {SUPABASE_KEY}",
+                "Content-Type": "application/json",
+                "Prefer": "resolution=merge-duplicates",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=6):
+            pass
+    except Exception:
+        pass
 
 
 def expected_auth_token() -> str:
@@ -147,19 +199,36 @@ def merge_roots(existing: dict | None, incoming: dict | None) -> dict:
 
 
 def read_json(path: Path, default):
+    kv_key = "state" if path == STATE_FILE else "chat"
+    if kv_key in MEM_CACHE:
+        return MEM_CACHE[kv_key]
+    if supabase_enabled():
+        remote = supabase_get(kv_key)
+        if remote is not None:
+            MEM_CACHE[kv_key] = remote
+            return remote
     if not path.exists():
         return default
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        val = json.loads(path.read_text(encoding="utf-8"))
+        MEM_CACHE[kv_key] = val
+        return val
     except Exception:
         return default
 
 
 def write_json(path: Path, data):
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(path)
+    kv_key = "state" if path == STATE_FILE else "chat"
+    MEM_CACHE[kv_key] = data
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(path)
+    except Exception:
+        pass
+    if supabase_enabled():
+        threading.Thread(target=supabase_set, args=(kv_key, data), daemon=True).start()
 
 
 def free_translate(text: str, source: str, target: str) -> str:

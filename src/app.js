@@ -36,6 +36,133 @@ let currentTab = ['home', 'map', 'stories', 'duo', 'chat', 'review', 'dictionary
 let lessonOpen = false;
 let lastSeenChatTs = Number(localStorage.getItem('lumaspeak_last_chat_ts') || Date.now());
 let unreadChatCount = 0;
+let notifOpen = false;
+let notifications = loadNotifications();
+
+function loadNotifications() {
+  try { return JSON.parse(localStorage.getItem('lumaspeak_notifs_v1') || '[]'); } catch { return []; }
+}
+
+function saveNotifications() {
+  try { localStorage.setItem('lumaspeak_notifs_v1', JSON.stringify(notifications.slice(0, 30))); } catch {}
+}
+
+function pushNotificationItem({ id, ico = 'bell', title, body, tab = 'home', ts = Date.now() }) {
+  if (notifications.some((n) => n.id === id)) return;
+  notifications.unshift({ id, ico, title, body, tab, ts, read: false });
+  notifications = notifications.slice(0, 30);
+  saveNotifications();
+  updateNotifBadge();
+  if (notifOpen) renderNotifDropdown();
+}
+
+function updateNotifBadge() {
+  const badge = document.getElementById('notif-badge');
+  if (!badge) return;
+  const unread = notifications.filter((n) => !n.read).length;
+  if (unread > 0) {
+    badge.textContent = unread > 9 ? '9+' : unread;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+}
+
+function renderNotifDropdown() {
+  const box = document.getElementById('notif-dropdown');
+  if (!box) return;
+  const profile = activeProfile();
+  const lang = profile.lang || 'ru';
+  const srs = getSrsSummary(profile, getAllLessons());
+  const pushSupported = typeof Notification !== 'undefined';
+  const pushGranted = pushSupported && Notification.permission === 'granted';
+
+  // Include live SRS reminder if due > 0
+  const items = [...notifications];
+  if (srs.dueCount > 0 && !items.some((n) => n.id === `srs-${srs.dueCount}`)) {
+    items.unshift({
+      id: `srs-${srs.dueCount}`,
+      ico: 'brain',
+      title: lang === 'vi' ? 'Đến giờ ôn tập SRS' : 'Пора повторить фразы (SRS)',
+      body: lang === 'vi' ? `Có ${srs.dueCount} câu đang chờ bạn ôn lại` : `К повторению готово ${srs.dueCount} фраз`,
+      tab: 'review',
+      ts: Date.now(),
+      read: false
+    });
+  }
+
+  box.innerHTML = `
+    <div class="notif-head">
+      <strong>${lang === 'vi' ? 'Thông báo' : 'Уведомления'}</strong>
+      ${notifications.length ? `<button class="notif-clear-btn" id="btn-notif-read-all">${lang === 'vi' ? 'Đã đọc hết' : 'Прочитать все'}</button>` : ''}
+    </div>
+
+    ${pushSupported && !pushGranted ? `
+      <div class="notif-push-banner">
+        <span>${lang === 'vi' ? 'Bật thông báo đẩy kể cả khi đóng app' : 'Включи пуши, чтобы приходили при закрытом сайте'}</span>
+        <button class="btn btn-primary btn-sm" id="btn-notif-enable-push">${lang === 'vi' ? 'Bật' : 'Включить'}</button>
+      </div>
+    ` : ''}
+
+    <div class="notif-list">
+      ${items.length === 0 ? `
+        <div class="notif-empty">
+          ${icon('bell', 22)}
+          <span>${lang === 'vi' ? 'Chưa có thông báo mới' : 'Пока нет новых уведомлений'}</span>
+        </div>
+      ` : items.map((n) => {
+        const timeStr = new Date(n.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return `
+          <button class="notif-item ${n.read ? '' : 'notif-unread'}" data-notif-id="${n.id}" data-notif-tab="${n.tab}">
+            <span class="icon-badge">${icon(n.ico, 15)}</span>
+            <div class="notif-item-body">
+              <div class="notif-item-top">
+                <span class="notif-item-title">${n.title}</span>
+                <span class="notif-item-time">${timeStr}</span>
+              </div>
+              <div class="notif-item-text">${n.body}</div>
+            </div>
+          </button>
+        `;
+      }).join('')}
+    </div>
+  `;
+
+  box.querySelector('#btn-notif-read-all')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    notifications.forEach((n) => { n.read = true; });
+    saveNotifications();
+    updateNotifBadge();
+    renderNotifDropdown();
+  });
+
+  box.querySelector('#btn-notif-enable-push')?.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') {
+      await subscribeToWebPush(profile.id);
+      showToast(lang === 'vi' ? 'Đã bật thông báo đẩy!' : 'Пуш-уведомления включены!', 'success');
+      renderNotifDropdown();
+    }
+  });
+
+  box.querySelectorAll('[data-notif-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = notifications.find((x) => x.id === btn.dataset.notifId);
+      if (target) target.read = true;
+      saveNotifications();
+      updateNotifBadge();
+      notifOpen = false;
+      box.classList.add('hidden');
+      currentTab = btn.dataset.notifTab;
+      if (currentTab === 'chat') {
+        unreadChatCount = 0;
+        updateChatBadges();
+      }
+      renderCurrentTab();
+    });
+  });
+}
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -697,6 +824,14 @@ async function pollChatNotifications() {
         updateChatBadges();
         playCombo();
         const preview = latest.partnerTrans || latest.text;
+        pushNotificationItem({
+          id: latest.id || `msg-${latest.ts}`,
+          ico: 'chat',
+          title: latest.senderName || 'Partner',
+          body: preview,
+          tab: 'chat',
+          ts: latest.ts || Date.now()
+        });
         showToast(`${latest.senderName}: ${preview}`, 'info');
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           new Notification(`LumaSpeak • ${latest.senderName}`, {
@@ -762,6 +897,26 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+document.getElementById('btn-notifs')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  playClick();
+  notifOpen = !notifOpen;
+  const box = document.getElementById('notif-dropdown');
+  if (box) {
+    box.classList.toggle('hidden', !notifOpen);
+    if (notifOpen) renderNotifDropdown();
+  }
+});
+
+document.addEventListener('click', (e) => {
+  if (!notifOpen) return;
+  const wrap = document.querySelector('.notif-wrap');
+  if (wrap && !wrap.contains(e.target)) {
+    notifOpen = false;
+    document.getElementById('notif-dropdown')?.classList.add('hidden');
+  }
+});
+
 document.getElementById('btn-open-gate')?.addEventListener('click', () => { playClick(); openProfileGate(); });
 
 document.getElementById('btn-lang-toggle')?.addEventListener('click', () => {
@@ -793,7 +948,7 @@ document.getElementById('btn-hearts-info')?.addEventListener('click', () => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=15').then((reg) => {
+    navigator.serviceWorker.register('./sw.js?v=16').then((reg) => {
       reg.update();
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         subscribeToWebPush(activeProfile().id);
@@ -814,6 +969,7 @@ hydrateStaticIcons();
 applyTheme();
 applySound();
 applySidebarState();
+updateNotifBadge();
 renderCurrentTab();
 syncFromServer();
 sendPresencePing({ profileId: activeProfile().id, typing: false, tab: currentTab });

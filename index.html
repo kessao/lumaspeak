@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles/main.css?v=15" />
+  <link rel="stylesheet" href="./styles/main.css?v=16" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -123,6 +123,13 @@
             <span class="stat-ico" data-ico="heart"></span>
             <span id="stat-hearts">5</span>
           </div>
+          <div class="notif-wrap">
+            <button class="icon-btn notif-bell-btn" id="btn-notifs" title="Notifications" aria-label="Notifications">
+              <span data-ico="bell"></span>
+              <span class="notif-dot hidden" id="notif-badge">0</span>
+            </button>
+            <div class="notif-dropdown hidden" id="notif-dropdown"></div>
+          </div>
           <button class="icon-btn" id="btn-sound" title="Sound" aria-label="Sound"></button>
           <button class="icon-btn" id="btn-theme" title="Theme" aria-label="Theme"></button>
         </div>
@@ -170,6 +177,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script type="module" src="./src/app.js?v=15"></script>
+  <script type="module" src="./src/app.js?v=16"></script>
 </body>
 </html>

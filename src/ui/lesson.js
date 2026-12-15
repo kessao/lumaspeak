@@ -1,4 +1,4 @@
-import { PLAYLIST_URLS } from '../data/lessons.js';
+import { getLessonVideoUrl } from '../data/lessons.js';
 import { checkAnswer } from '../engine/checker.js';
 import { recordSrsResult } from '../engine/srs.js';
 import { touchDailyActivity } from '../engine/state.js';
@@ -226,7 +226,7 @@ export function startLessonArena(overlay, { lesson, profile, onComplete, onClose
         <header class="arena-header">
           <button class="icon-btn" id="arena-close" aria-label="Close">${icon('x', 18)}</button>
           <div class="arena-title-pill">${lessonIcon(lesson.number, lesson.isBoss)} ${t(lang, 'lessonWord')} ${lesson.number}: ${t(lang, 'theoryPill')}</div>
-          <a href="${PLAYLIST_URLS[lang] || PLAYLIST_URLS.ru}" target="_blank" rel="noopener noreferrer" class="btn-link-sm">${icon('play', 14)} Video</a>
+          <a href="${getLessonVideoUrl(lesson, lang)}" target="_blank" rel="noopener noreferrer" class="btn-link-sm">${icon('play', 14)} Video</a>
         </header>
 
         <div class="arena-body theory-body">

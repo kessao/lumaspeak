@@ -8,6 +8,36 @@ export const PLAYLIST_URLS = {
 export const VI_ELIGHT_URL = 'https://www.youtube.com/@ElightLearningEnglish/playlists';
 export const PLAYLIST_URL = PLAYLIST_URLS.ru;
 
+const RU_LIST = '&list=PLD6SPjEPomaustGSgYNsn3V62BTQeH85X';
+
+export const LESSON_VIDEOS = {
+  1:  { ru: `https://www.youtube.com/watch?v=Hp9wUEDasY4${RU_LIST}`, vi: 'https://www.youtube.com/watch?v=iiXovKHulFA' },
+  2:  { ru: `https://www.youtube.com/watch?v=nXI9CN5a6ew${RU_LIST}`, vi: 'https://www.youtube.com/watch?v=2rohVIy3v1U' },
+  3:  { ru: `https://www.youtube.com/watch?v=GCNEqFJM3GA${RU_LIST}`, vi: 'https://www.youtube.com/watch?v=TjWpg6r22pY' },
+  4:  { ru: `https://www.youtube.com/watch?v=1nkoP6NosxU${RU_LIST}`, vi: 'https://www.youtube.com/watch?v=2rohVIy3v1U' },
+  5:  { ru: `https://www.youtube.com/watch?v=nPXmJZx60K0${RU_LIST}`, vi: 'https://www.youtube.com/watch?v=f-8JWE1HlTI' },
+  6:  { ru: `https://www.youtube.com/watch?v=g54X7P-QMQ8${RU_LIST}`, vi: 'https://www.youtube.com/watch?v=f-8JWE1HlTI' },
+  7:  { ru: `https://www.youtube.com/watch?v=006VR_z3iYc${RU_LIST}`, vi: 'https://www.youtube.com/watch?v=615eFVDySCE' },
+  8:  { ru: `https://www.youtube.com/watch?v=MoVZGyxjnbg${RU_LIST}`, vi: 'https://www.youtube.com/watch?v=oZeiWAdEofM' },
+  9:  { ru: `https://www.youtube.com/watch?v=RT7Iy7OZcos${RU_LIST}`, vi: 'https://www.youtube.com/watch?v=oZeiWAdEofM' },
+  10: { ru: 'https://www.youtube.com/watch?v=AIf3BThtRXY',           vi: 'https://www.youtube.com/watch?v=4VGirnjA7eQ' },
+  11: { ru: 'https://www.youtube.com/watch?v=l2USqdYv2T8',           vi: 'https://www.youtube.com/watch?v=6N5Rk56Ngkc' },
+  12: { ru: 'https://www.youtube.com/watch?v=ECNZWorh6O4',           vi: 'https://www.youtube.com/watch?v=RAmQBgbDnVU' },
+  13: { ru: 'https://www.youtube.com/watch?v=XyfdjZq2LfU',           vi: 'https://www.youtube.com/watch?v=cw9-a-gIY6I' },
+  14: { ru: 'https://www.youtube.com/watch?v=w8MOT27q7Eg',           vi: 'https://www.youtube.com/watch?v=DkbsCabha7s' },
+  15: { ru: `https://www.youtube.com/watch?v=CY3wNk3_Rnw${RU_LIST}`, vi: 'https://www.youtube.com/watch?v=uaP8x09RldE' },
+  16: { ru: `https://www.youtube.com/watch?v=Ol4La1-di8o${RU_LIST}`, vi: 'https://www.youtube.com/watch?v=g8bEakE-6GA' },
+  17: { ru: 'https://www.youtube.com/watch?v=MrbUPmpESVY',           vi: 'https://www.youtube.com/watch?v=Fi8STlZi-Ag' },
+  18: { ru: `https://www.youtube.com/watch?v=li27_C1zaH0${RU_LIST}`, vi: 'https://www.youtube.com/watch?v=lj-kOiJkh60' }
+};
+
+export function getLessonVideoUrl(lesson, lang = 'ru') {
+  if (lesson?.videoUrl) return typeof lesson.videoUrl === 'string' ? lesson.videoUrl : (lesson.videoUrl[lang] || lesson.videoUrl.ru);
+  const entry = LESSON_VIDEOS[lesson?.number];
+  if (entry) return entry[lang] || entry.ru;
+  return PLAYLIST_URLS[lang] || PLAYLIST_URLS.ru;
+}
+
 export const UNITS = [
   {
     id: 'unit-1',

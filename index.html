@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#E11D48" />
+  <meta name="description" content="LumaSpeak — флагманское приложение для изучения английского вдвоём (RU / VI)" />
+  <title>LumaSpeak — English to Fluency</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles/main.css?v=10" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Left Sidebar (Desktop, Collapsible) -->
+    <aside class="sidebar" id="sidebar" aria-label="Navigation">
+      <div class="brand-row">
+        <div class="brand">
+          <img src="./assets/icon.svg" alt="LumaSpeak" class="brand-logo" />
+          <div class="brand-text">
+            <span class="brand-name">Luma<span>Speak</span></span>
+            <span class="brand-sub" id="brand-sub">Английский до автоматизма</span>
+          </div>
+        </div>
+        <button class="sidebar-collapse-btn" id="btn-sidebar-toggle" title="Свернуть меню (⌘B)" aria-label="Toggle sidebar">
+          <span data-ico="panelLeft"></span>
+        </button>
+      </div>
+
+      <!-- Quick Couple Profile Switcher -->
+      <div class="sidebar-profiles" id="sidebar-profiles"></div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-tab="home">
+          <span class="nav-icon" data-ico="home"></span>
+          <span class="nav-label" data-i18n="navHome">Главная</span>
+        </button>
+        <button class="nav-item" data-tab="map">
+          <span class="nav-icon" data-ico="map"></span>
+          <span class="nav-label" data-i18n="navMap">Карта курса</span>
+        </button>
+        <button class="nav-item" data-tab="duo">
+          <span class="nav-icon" data-ico="users"></span>
+          <span class="nav-label" data-i18n="navDuo">Вместе (Дуэт)</span>
+        </button>
+        <button class="nav-item" data-tab="chat">
+          <span class="nav-icon" data-ico="chat"></span>
+          <span class="nav-label" data-i18n="navChat">Чат-переводчик</span>
+        </button>
+        <button class="nav-item" data-tab="review">
+          <span class="nav-icon" data-ico="brain"></span>
+          <span class="nav-label" data-i18n="navReview">Повторение</span>
+          <span class="nav-badge hidden" id="nav-review-badge">0</span>
+        </button>
+        <button class="nav-item" data-tab="dictionary">
+          <span class="nav-icon" data-ico="book"></span>
+          <span class="nav-label" data-i18n="navDict">Шпаргалки</span>
+        </button>
+        <button class="nav-item" data-tab="profile">
+          <span class="nav-icon" data-ico="settings"></span>
+          <span class="nav-label" data-i18n="navProfile">Профиль и Настройки</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a
+          id="sidebar-playlist-link"
+          href="https://www.youtube.com/playlist?list=PLD6SPjEPomaustGSgYNsn3V62BTQeH85X"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="playlist-card"
+        >
+          <span class="playlist-icon-box" data-ico="play"></span>
+          <div class="playlist-meta">
+            <div class="playlist-title" id="sidebar-playlist-title">Оранжевый плейлист</div>
+            <div class="playlist-sub" id="sidebar-playlist-sub">1033 видео на YouTube</div>
+          </div>
+          <span class="playlist-ext" data-ico="external"></span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-column">
+      <!-- Top Stats Bar -->
+      <header class="topbar">
+        <div class="topbar-brand-mobile">
+          <img src="./assets/icon.svg" alt="" class="brand-logo-sm" />
+          <span>Luma<b>Speak</b></span>
+        </div>
+        <div class="topbar-stats">
+          <button class="cmd-search-btn" id="btn-cmd-palette" title="Quick Search (⌘K)">
+            <span data-ico="search"></span>
+            <kbd>⌘K</kbd>
+          </button>
+          <button class="partner-topbar-pill hidden" id="btn-partner-topbar" title="Chat"></button>
+          <button class="focus-timer-btn" id="btn-focus-timer" title="Focus Timer (10 min)">
+            <span data-ico="timer"></span>
+            <span id="focus-timer-label">10:00</span>
+          </button>
+          <button class="lang-toggle-btn" id="btn-open-gate" title="Switch profile">
+            <span data-ico="switchUser"></span>
+          </button>
+          <button class="lang-toggle-btn" id="btn-lang-toggle" title="Switch language"></button>
+          <div class="stat-pill stat-streak" title="Streak">
+            <span class="stat-ico" data-ico="flame"></span>
+            <span id="stat-streak">0</span>
+          </div>
+          <div class="stat-pill stat-xp" title="XP">
+            <span class="stat-ico" data-ico="bolt"></span>
+            <span id="stat-xp">0</span>
+          </div>
+          <div class="stat-pill stat-hearts" id="btn-hearts-info" title="Hearts">
+            <span class="stat-ico" data-ico="heart"></span>
+            <span id="stat-hearts">5</span>
+          </div>
+          <button class="icon-btn" id="btn-sound" title="Sound" aria-label="Sound"></button>
+          <button class="icon-btn" id="btn-theme" title="Theme" aria-label="Theme"></button>
+        </div>
+      </header>
+
+      <!-- Dynamic View Container -->
+      <main id="view-root" class="view-root"></main>
+    </div>
+
+    <!-- Bottom Tab Bar (Mobile) -->
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+      <button class="bottom-nav-item active" data-tab="home">
+        <span data-ico="home"></span>
+        <small data-i18n="mobHome">Главная</small>
+      </button>
+      <button class="bottom-nav-item" data-tab="map">
+        <span data-ico="map"></span>
+        <small data-i18n="mobMap">Курс</small>
+      </button>
+      <button class="bottom-nav-item" data-tab="duo">
+        <span data-ico="users"></span>
+        <small data-i18n="mobDuo">Дуэт</small>
+      </button>
+      <button class="bottom-nav-item" data-tab="chat">
+        <span data-ico="chat"></span>
+        <small data-i18n="mobChat">Чат</small>
+      </button>
+      <button class="bottom-nav-item" data-tab="profile">
+        <span data-ico="settings"></span>
+        <small data-i18n="mobProfile">Профиль</small>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Welcome Profile Selector Gate -->
+  <div id="gate-overlay" class="gate-overlay hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- Command Palette (Cmd+K) -->
+  <div id="palette-overlay" class="palette-overlay hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- Full-Screen Lesson Arena Overlay -->
+  <div id="lesson-overlay" class="lesson-overlay hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="./src/app.js?v=10"></script>
+</body>
+</html>

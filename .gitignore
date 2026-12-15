@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+*.pyc
+data/
+scripts/sample-lesson.json
+imported-lessons.json

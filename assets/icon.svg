@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="modernRed" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="50%" stop-color="#E11D48"/>
+      <stop offset="100%" stop-color="#BE123C"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#modernRed)"/>
+  <!-- Modern cute speech-bubble mascot -->
+  <path d="M30 58 C30 37, 45 26, 64 26 C83 26, 98 37, 98 58 C98 79, 83 92, 64 92 L46 92 L32 103 L36 86 C32 79, 30 69, 30 58 Z" fill="#FFFFFF"/>
+  <!-- Cute expressive eyes -->
+  <circle cx="52" cy="57" r="5.5" fill="#0F172A"/>
+  <circle cx="76" cy="57" r="5.5" fill="#0F172A"/>
+  <circle cx="54" cy="55" r="2" fill="#FFFFFF"/>
+  <circle cx="78" cy="55" r="2" fill="#FFFFFF"/>
+  <!-- Soft rosy cheeks -->
+  <ellipse cx="43" cy="65" rx="4.5" ry="2.6" fill="#FDA4AF"/>
+  <ellipse cx="85" cy="65" rx="4.5" ry="2.6" fill="#FDA4AF"/>
+  <!-- Friendly smile -->
+  <path d="M56 67 Q64 74 72 67" fill="none" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+</svg>

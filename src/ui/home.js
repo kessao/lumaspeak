@@ -103,6 +103,14 @@ export function renderHomeView(container, {
         </div>
       </section>
 
+      <!-- Mobile & Quick Feature Strip -->
+      <div class="quick-strip-4">
+        <button class="qs-pill" data-qs-go="stories">${icon('sparkles', 15)} <span>${lang === 'vi' ? 'Truyện & Phát âm' : 'Истории и Звуки'}</span></button>
+        <button class="qs-pill" data-qs-go="review">${icon('brain', 15)} <span>${lang === 'vi' ? `Ôn SRS${srsSummary.dueCount ? ` (${srsSummary.dueCount})` : ''}` : `Повтор SRS${srsSummary.dueCount ? ` (${srsSummary.dueCount})` : ''}`}</span></button>
+        <button class="qs-pill" data-qs-go="dictionary">${icon('book', 15)} <span>${lang === 'vi' ? 'Bảng thì & BQT' : 'Времена и Глаголы'}</span></button>
+        <button class="qs-pill" data-qs-go="duo">${icon('users', 15)} <span>${lang === 'vi' ? 'Bài học đôi' : 'Уроки вдвоём'}</span></button>
+      </div>
+
       <!-- Bento Grid -->
       <div class="bento-grid">
         <!-- 1. Word of the Day (TWO separate speak buttons + cycle + save!) -->
@@ -151,9 +159,10 @@ export function renderHomeView(container, {
           </div>
           <div class="duo-list">
             ${allProfiles.map((p) => {
-              const st = p.id === profile.id ? { online: true, typing: false } : getPartnerStatus(p.id);
+              const isMe = p.id === profile.id;
+              const st = isMe ? { online: true, typing: false } : getPartnerStatus(p.id);
               return `
-                <button class="duo-chip ${p.id === profile.id ? 'duo-active' : ''}" data-home-switch="${p.id}">
+                <button class="duo-chip ${isMe ? 'duo-active' : ''}" data-partner-card="${isMe ? 'me' : 'partner'}">
                   ${avatarBadge(p, 40, { showOnline: true, online: st.online })}
                   <div class="duo-info">
                     <div class="duo-name">
@@ -270,7 +279,14 @@ export function renderHomeView(container, {
     onSaveVocab({ en: wod.example, ru: wod.exRu, vi: wod.exVi, note: `${wod.word} — ${lang === 'vi' ? wod.vi : wod.ru}` });
   });
 
-  container.querySelectorAll('[data-home-switch]').forEach((btn) => {
-    btn.addEventListener('click', () => onSwitchProfile(btn.dataset.homeSwitch));
+  container.querySelectorAll('[data-qs-go]').forEach((btn) => {
+    btn.addEventListener('click', () => onNavigate(btn.dataset.qsGo));
+  });
+
+  container.querySelectorAll('[data-partner-card]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.partnerCard === 'partner') onNavigate('chat');
+      else onNavigate('profile');
+    });
   });
 }

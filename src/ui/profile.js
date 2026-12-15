@@ -3,11 +3,35 @@ import { t, pick } from '../i18n/translations.js';
 import { icon, avatarBadge, AVATAR_COLORS } from './icons.js';
 import { renderMascot } from './mascot.js';
 
+function resizeImageToDataUrl(file, maxSize = 200) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = maxSize;
+        canvas.height = maxSize;
+        const ctx = canvas.getContext('2d');
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, maxSize, maxSize);
+        resolve(canvas.toDataURL('image/jpeg', 0.84));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 export function renderProfileView(container, {
   root,
   profile,
   lessons,
-  onSwitchProfile,
+  onOpenGate,
   onUpdateProfileMeta,
   onUpdateSettings,
   onExportBackup,
@@ -25,23 +49,26 @@ export function renderProfileView(container, {
     ? Math.min(100, Math.round(((profile.xp - rank.minXp) / (nextRank.minXp - rank.minXp)) * 100))
     : 100;
 
-  const allProfiles = Object.values(root.profiles);
-
   container.innerHTML = `
     <div class="page-narrow">
       <section class="card profile-hero">
-        <div class="profile-hero-left">
-          ${renderMascot('happy', 76)}
-          <div>
-            <div class="tag-sm">${icon(rank.icon, 13)} ${profile.name} • ${t(lang, 'rankLabel')}</div>
-            <h1 style="margin-top:4px">${rank.title}</h1>
-            <p class="muted-sm">
-              ${nextRank ? t(lang, 'rankNext', nextRank.title, nextRank.minXp - profile.xp) : t(lang, 'rankMax')}
-            </p>
-            <div class="progress-track" style="max-width: 280px; margin-top: 10px;">
-              <div class="progress-fill" style="width: ${rankPct}%"></div>
+        <div class="profile-hero-left" style="justify-content:space-between;width:100%;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:16px">
+            ${avatarBadge(profile, 72)}
+            <div>
+              <div class="tag-sm">${icon(rank.icon, 13)} ${t(lang, 'rankLabel')}</div>
+              <h1 style="margin-top:4px">${escapeHtml(profile.name)} • ${rank.title}</h1>
+              <p class="muted-sm">
+                ${nextRank ? t(lang, 'rankNext', nextRank.title, nextRank.minXp - profile.xp) : t(lang, 'rankMax')}
+              </p>
+              <div class="progress-track" style="max-width: 260px; margin-top: 8px;">
+                <div class="progress-fill" style="width: ${rankPct}%"></div>
+              </div>
             </div>
           </div>
+          <button class="btn btn-outline btn-sm" id="btn-switch-account">
+            ${icon('switchUser', 15)} ${lang === 'vi' ? 'Đổi hồ sơ' : 'Сменить профиль'}
+          </button>
         </div>
       </section>
 
@@ -64,39 +91,33 @@ export function renderProfileView(container, {
         </div>
       </div>
 
-      <!-- Dual Couple Profiles -->
+      <!-- Edit ONLY your own active profile -->
       <section class="section-block">
-        <h2><span class="icon-badge">${icon('users', 18)}</span> ${t(lang, 'profilesTitle')}</h2>
-        <p class="muted-sm">${t(lang, 'profilesDesc')}</p>
-        <div class="profiles-grid">
-          ${allProfiles.map((p) => `
-            <div class="card profile-switch-card ${p.id === profile.id ? 'prof-active' : ''}">
-              <div class="prof-top">
-                ${avatarBadge(p, 38)}
-                <input type="text" class="prof-name-input" data-rename-id="${p.id}" value="${escapeHtml(p.name)}" maxlength="18" />
-                <select class="select-input select-sm" data-lang-id="${p.id}">
-                  <option value="ru" ${p.lang === 'ru' ? 'selected' : ''}>Русский</option>
-                  <option value="vi" ${p.lang === 'vi' ? 'selected' : ''}>Tiếng Việt</option>
-                </select>
-              </div>
-              <div class="prof-colors-row">
-                <div class="color-dots">
-                  ${Object.entries(AVATAR_COLORS).map(([ck, grad]) => `
-                    <button class="color-dot ${(p.avatarColor || (p.lang === 'vi' ? 'rose' : 'cobalt')) === ck ? 'active' : ''}" data-color-prof="${p.id}" data-color-val="${ck}" style="background:${grad}" aria-label="${ck}"></button>
-                  `).join('')}
-                </div>
-              </div>
-              <div class="prof-bottom">
-                <span class="muted-sm duo-meta" style="margin:0">
-                  <span class="duo-stat">${icon('bolt', 13)} ${p.xp} XP</span>
-                  <span class="duo-stat">${icon('flame', 13)} ${p.streak}</span>
-                </span>
-                ${p.id === profile.id
-                  ? `<span class="pill-soft">${icon('check', 13)} ${t(lang, 'activeProfile')}</span>`
-                  : `<button class="btn btn-primary btn-sm" data-select-prof="${p.id}">${t(lang, 'switchTo')}</button>`}
-              </div>
+        <h2><span class="icon-badge">${icon('edit', 18)}</span> ${lang === 'vi' ? 'Chỉnh sửa hồ sơ của bạn' : 'Редактировать свой профиль'}</h2>
+        <div class="card profile-switch-card prof-active">
+          <div class="prof-top">
+            ${avatarBadge(profile, 44)}
+            <input type="text" class="prof-name-input" id="my-name-input" value="${escapeHtml(profile.name)}" maxlength="18" placeholder="Name" />
+            <select class="select-input select-sm" id="my-lang-select">
+              <option value="ru" ${profile.lang === 'ru' ? 'selected' : ''}>Русский</option>
+              <option value="vi" ${profile.lang === 'vi' ? 'selected' : ''}>Tiếng Việt</option>
+            </select>
+          </div>
+
+          <div class="prof-photo-row">
+            <label class="btn btn-outline btn-sm">
+              ${icon('upload', 14)} ${lang === 'vi' ? 'Tải ảnh đại diện' : 'Загрузить своё фото'}
+              <input type="file" id="my-avatar-upload" accept="image/*" hidden />
+            </label>
+            ${profile.avatarUrl ? `
+              <button class="btn btn-outline btn-sm" id="btn-reset-avatar">${lang === 'vi' ? 'Dùng ảnh 3D mặc định' : 'Вернуть 3D-аватар'}</button>
+            ` : ''}
+            <div class="color-dots" style="margin-left:auto">
+              ${Object.entries(AVATAR_COLORS).map(([ck, grad]) => `
+                <button class="color-dot ${(profile.avatarColor || 'rose') === ck ? 'active' : ''}" data-my-color="${ck}" style="background:${grad}" aria-label="${ck}"></button>
+              `).join('')}
             </div>
-          `).join('')}
+          </div>
         </div>
       </section>
 
@@ -140,6 +161,14 @@ export function renderProfileView(container, {
       <section class="section-block">
         <h2><span class="icon-badge">${icon('settings', 18)}</span> ${t(lang, 'settingsTitle')}</h2>
         <div class="card settings-card">
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">${lang === 'vi' ? 'Âm thanh hiệu ứng' : 'Звуковые эффекты'}</div>
+              <div class="muted-sm">${lang === 'vi' ? 'Bật / tắt âm thanh khi trả lời đúng hoặc sai' : 'Включить или отключить звуки ответов'}</div>
+            </div>
+            <input type="checkbox" class="toggle" id="set-sound" ${root.soundEnabled ? 'checked' : ''} />
+          </div>
+
           <div class="setting-row">
             <div>
               <div class="setting-title">${lang === 'vi' ? 'Hỏi chọn hồ sơ khi mở web' : 'Выбор профиля при входе на сайт'}</div>
@@ -211,31 +240,33 @@ export function renderProfileView(container, {
     </div>
   `;
 
-  container.querySelectorAll('[data-select-prof]').forEach((btn) => {
-    btn.addEventListener('click', () => onSwitchProfile(btn.dataset.selectProf));
+  container.querySelector('#btn-switch-account').addEventListener('click', onOpenGate);
+
+  container.querySelector('#my-name-input').addEventListener('change', (e) => {
+    const val = e.target.value.trim();
+    if (val) onUpdateProfileMeta(profile.id, { name: val });
   });
 
-  container.querySelectorAll('[data-rename-id]').forEach((inp) => {
-    inp.addEventListener('change', (e) => {
-      const val = e.target.value.trim();
-      if (val) onUpdateProfileMeta(inp.dataset.renameId, { name: val });
-    });
+  container.querySelector('#my-lang-select').addEventListener('change', (e) => {
+    onUpdateProfileMeta(profile.id, { lang: e.target.value });
   });
 
-  container.querySelectorAll('[data-lang-id]').forEach((sel) => {
-    sel.addEventListener('change', (e) => {
-      onUpdateProfileMeta(sel.dataset.langId, { lang: e.target.value });
-    });
+  container.querySelectorAll('[data-my-color]').forEach((btn) => {
+    btn.addEventListener('click', () => onUpdateProfileMeta(profile.id, { avatarColor: btn.dataset.myColor }));
   });
 
-  container.querySelectorAll('[data-color-prof]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      onUpdateProfileMeta(btn.dataset.colorProf, { avatarColor: btn.dataset.colorVal });
-    });
+  container.querySelector('#my-avatar-upload').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImageToDataUrl(file, 200);
+      onUpdateProfileMeta(profile.id, { avatarUrl: dataUrl });
+    } catch {}
   });
 
-  container.querySelector('#set-gate')?.addEventListener('change', (e) => onUpdateSettings({ _rootShowGate: e.target.checked }));
-  container.querySelector('#set-tts-rate')?.addEventListener('change', (e) => onUpdateSettings({ ttsRate: Number(e.target.value) }));
+  container.querySelector('#btn-reset-avatar')?.addEventListener('click', () => {
+    onUpdateProfileMeta(profile.id, { avatarUrl: null });
+  });
 
   container.querySelector('#btn-export-backup').addEventListener('click', onExportBackup);
   container.querySelector('#input-restore-backup').addEventListener('change', (e) => {
@@ -248,6 +279,9 @@ export function renderProfileView(container, {
   container.querySelector('#btn-copy-code').addEventListener('click', onCopySyncCode);
   container.querySelector('#btn-paste-code').addEventListener('click', onPasteSyncCode);
 
+  container.querySelector('#set-sound').addEventListener('change', (e) => onUpdateSettings({ _rootSound: e.target.checked }));
+  container.querySelector('#set-gate').addEventListener('change', (e) => onUpdateSettings({ _rootShowGate: e.target.checked }));
+  container.querySelector('#set-tts-rate').addEventListener('change', (e) => onUpdateSettings({ ttsRate: Number(e.target.value) }));
   container.querySelector('#set-unlimited').addEventListener('change', (e) => onUpdateSettings({ unlimitedHearts: e.target.checked }));
   container.querySelector('#set-autospeak').addEventListener('change', (e) => onUpdateSettings({ autoSpeak: e.target.checked }));
   container.querySelector('#set-goal').addEventListener('change', (e) => onUpdateSettings({ dailyGoal: Number(e.target.value) }));

@@ -19,6 +19,8 @@ import { icon, flagIcon, avatarBadge } from './ui/icons.js';
 import { renderProfileGate } from './ui/gate.js';
 import { renderHomeView } from './ui/home.js';
 import { renderMapView } from './ui/map.js';
+import { renderStoriesAndPhonetics } from './ui/stories.js';
+import { launchConfetti } from './ui/confetti.js';
 import { renderDuoView } from './ui/duo.js';
 import { renderChatView } from './ui/chat.js';
 import { renderReviewView } from './ui/review.js';
@@ -133,21 +135,17 @@ function applyChromeTranslations() {
     if (navBtn) navBtn.setAttribute('data-tooltip', label);
   });
 
-  const sp = document.getElementById('sidebar-profiles');
-  if (sp) {
-    sp.innerHTML = Object.values(root.profiles).map((p) => {
-      const st = p.id === profile.id ? { online: true } : getPartnerStatus(p.id);
-      return `
-        <button class="sp-pill ${p.id === profile.id ? 'sp-active' : ''}" data-sp-id="${p.id}" title="${p.name}">
-          ${avatarBadge(p, 24, { showOnline: true, online: st.online })}
-          <span class="sp-name">${p.name}</span>
-          ${flagIcon(p.lang, 14)}
-        </button>
-      `;
-    }).join('');
-    sp.querySelectorAll('[data-sp-id]').forEach((btn) => {
-      btn.addEventListener('click', () => switchProfile(btn.dataset.spId));
-    });
+  const activeBox = document.getElementById('sidebar-active-user');
+  if (activeBox) {
+    activeBox.innerHTML = `
+      <div class="sau-row">
+        ${avatarBadge(profile, 32, { showOnline: true, online: true })}
+        <div class="sau-info">
+          <div class="sau-name">${profile.name} ${flagIcon(profile.lang, 14)}</div>
+          <div class="sau-sub">${profile.xp} XP • ${profile.streak}d</div>
+        </div>
+      </div>
+    `;
   }
   updatePartnerTopbarPill();
 }
@@ -331,6 +329,7 @@ function renderCurrentTab() {
         profile.questClaimedDate = key;
         touchDailyActivity(profile, 50);
         playVictory();
+        launchConfetti(42);
         saveRootState(root);
         showToast(lang === 'vi' ? 'Nhận thành công +50 XP!' : 'Награда +50 XP получена!', 'success');
         renderCurrentTab();
@@ -365,7 +364,17 @@ function renderCurrentTab() {
       srsSummary,
       onStartLesson: (lesson) => { playClick(); launchLesson(lesson); },
       onOpenReview: () => { playClick(); currentTab = 'review'; renderCurrentTab(); },
-      onSwitchProfile: switchProfile
+      onSwitchProfile: (who) => { playClick(); currentTab = who === 'partner' ? 'chat' : 'profile'; renderCurrentTab(); }
+    });
+  } else if (currentTab === 'stories') {
+    renderStoriesAndPhonetics(viewRoot, {
+      profile,
+      onEarnXp: (amount) => {
+        touchDailyActivity(profile, amount);
+        saveRootState(root);
+        updateTopbarAndBadges();
+      },
+      onSaveVocab: saveToPersonalVocab
     });
   } else if (currentTab === 'duo') {
     renderDuoView(viewRoot, {
@@ -436,7 +445,7 @@ function renderCurrentTab() {
       root,
       profile,
       lessons,
-      onSwitchProfile: switchProfile,
+      onOpenGate: () => { playClick(); openProfileGate(); },
       onUpdateProfileMeta: (pid, patch) => {
         if (root.profiles[pid]) {
           Object.assign(root.profiles[pid], patch);
@@ -448,6 +457,7 @@ function renderCurrentTab() {
       },
       onUpdateSettings: (patch) => {
         if ('_rootShowGate' in patch) root.showProfileGate = patch._rootShowGate;
+        else if ('_rootSound' in patch) { root.soundEnabled = patch._rootSound; applySound(); }
         else Object.assign(profile, patch);
         saveRootState(root);
         updateTopbarAndBadges();
@@ -673,7 +683,7 @@ document.getElementById('btn-hearts-info')?.addEventListener('click', () => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=10').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=12').then((reg) => reg.update()).catch(() => {});
   });
 }
 

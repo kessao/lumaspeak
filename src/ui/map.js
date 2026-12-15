@@ -69,21 +69,24 @@ export function renderMapView(container, { root, profile, lessons, srsSummary, o
             <span class="pill-soft">${icon('bolt', 13)} ${coupleXp} XP</span>
           </div>
           <div class="duo-list">
-            ${allProfiles.map((p) => `
-              <button class="duo-chip ${p.id === profile.id ? 'duo-active' : ''}" data-switch-prof="${p.id}">
-                ${avatarBadge(p, 36)}
-                <div class="duo-info">
-                  <div class="duo-name">
-                    <span>${p.name}</span>
-                    ${flagIcon(p.lang, 17)}
+            ${allProfiles.map((p) => {
+              const isMe = p.id === profile.id;
+              return `
+                <button class="duo-chip ${isMe ? 'duo-active' : ''}" data-map-card="${isMe ? 'me' : 'partner'}">
+                  ${avatarBadge(p, 36)}
+                  <div class="duo-info">
+                    <div class="duo-name">
+                      <span>${p.name}</span>
+                      ${flagIcon(p.lang, 17)}
+                    </div>
+                    <div class="duo-meta">
+                      <span class="duo-stat">${icon('flame', 13)} ${p.streak}</span>
+                      <span class="duo-stat">${icon('bolt', 13)} ${p.xp} XP</span>
+                    </div>
                   </div>
-                  <div class="duo-meta">
-                    <span class="duo-stat">${icon('flame', 13)} ${p.streak}</span>
-                    <span class="duo-stat">${icon('bolt', 13)} ${p.xp} XP</span>
-                  </div>
-                </div>
-              </button>
-            `).join('')}
+                </button>
+              `;
+            }).join('')}
           </div>
         </div>
 
@@ -152,8 +155,8 @@ export function renderMapView(container, { root, profile, lessons, srsSummary, o
   container.querySelector('#btn-hero-review')?.addEventListener('click', onOpenReview);
   container.querySelector('#btn-rail-review')?.addEventListener('click', onOpenReview);
 
-  container.querySelectorAll('[data-switch-prof]').forEach((btn) => {
-    btn.addEventListener('click', () => onSwitchProfile(btn.dataset.switchProf));
+  container.querySelectorAll('[data-map-card]').forEach((btn) => {
+    btn.addEventListener('click', () => onSwitchProfile(btn.dataset.mapCard));
   });
 
   container.querySelectorAll('.path-node-btn').forEach((btn) => {

@@ -4,6 +4,7 @@ import { recordSrsResult } from '../engine/srs.js';
 import { touchDailyActivity } from '../engine/state.js';
 import { t, pick } from '../i18n/translations.js';
 import { icon, lessonIcon } from './icons.js';
+import { launchConfetti } from './confetti.js';
 import {
   playClick,
   playCorrect,
@@ -188,6 +189,7 @@ export function startLessonArena(overlay, { lesson, profile, onComplete, onClose
     if (currentIdx >= queue.length) {
       phase = 'complete';
       playVictory();
+      launchConfetti(48);
       const accuracy = Math.min(100, Math.round((firstTryCorrect / totalInitial) * 100));
       const stars = accuracy >= 95 ? 3 : accuracy >= 75 ? 2 : 1;
       const completionBonus = Math.max(15, Math.round(lesson.xpReward * 0.4)) + (accuracy === 100 ? 15 : 0);

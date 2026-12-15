@@ -2337,3 +2337,85 @@ html, body {
 .notif-item-title { font-size: 13.5px; font-weight: 700; }
 .notif-item-time { font-size: 11px; color: var(--muted); font-weight: 600; }
 .notif-item-text { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+
+/* ==================== v17: CENTERED HOME DOCK & FUNCTIONAL DESIGN POLISH ==================== */
+@media (max-width: 760px) {
+  .main-column {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: end;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border);
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -8px 26px rgba(15, 23, 42, 0.06);
+  }
+
+  [data-theme="dark"] .bottom-nav {
+    background: rgba(20, 25, 35, 0.9);
+    box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.42);
+  }
+
+  .bottom-nav-item {
+    padding: 6px 2px 4px;
+    border-radius: 12px;
+    transition: color 0.15s, transform 0.12s;
+  }
+
+  .bottom-nav-item.active {
+    background: transparent;
+    color: var(--accent);
+  }
+
+  /* Centered Elevated Home Orb Button */
+  .bottom-nav-home {
+    padding-top: 0;
+    margin-top: -22px;
+    gap: 4px;
+  }
+
+  .home-dock-orb {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-2);
+    border: 2px solid var(--border);
+    color: var(--muted);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+    transition: transform 0.16s var(--ease-spring), background 0.16s, color 0.16s, box-shadow 0.16s;
+  }
+
+  .bottom-nav-home.active .home-dock-orb {
+    background: linear-gradient(135deg, #F43F5E, #E11D48);
+    border-color: var(--surface);
+    color: #FFFFFF;
+    box-shadow: 0 8px 22px rgba(225, 29, 72, 0.38);
+    transform: translateY(-2px);
+  }
+
+  .bottom-nav-home:active .home-dock-orb {
+    transform: scale(0.94);
+  }
+
+  /* Ultra-clean mobile topbar without crowding */
+  .stat-hearts {
+    display: none;
+  }
+
+  .notif-dropdown {
+    position: fixed;
+    top: 56px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+  }
+}

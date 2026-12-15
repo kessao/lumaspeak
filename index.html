@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles/main.css?v=16" />
+  <link rel="stylesheet" href="./styles/main.css?v=17" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -139,12 +139,8 @@
       <main id="view-root" class="view-root"></main>
     </div>
 
-    <!-- Bottom Tab Bar (Mobile) -->
+    <!-- Bottom Tab Bar (Mobile — Centered Elevated Home) -->
     <nav class="bottom-nav" aria-label="Mobile navigation">
-      <button class="bottom-nav-item active" data-tab="home">
-        <span data-ico="home"></span>
-        <small data-i18n="mobHome">Главная</small>
-      </button>
       <button class="bottom-nav-item" data-tab="map">
         <span data-ico="map"></span>
         <small data-i18n="mobMap">Курс</small>
@@ -152,6 +148,10 @@
       <button class="bottom-nav-item" data-tab="duo">
         <span data-ico="users"></span>
         <small data-i18n="mobDuo">Дуэт</small>
+      </button>
+      <button class="bottom-nav-item bottom-nav-home active" data-tab="home" aria-label="Главная">
+        <span class="home-dock-orb" data-ico="home"></span>
+        <small data-i18n="mobHome">Главная</small>
       </button>
       <button class="bottom-nav-item" data-tab="chat">
         <span data-ico="chat"></span>
@@ -177,6 +177,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script type="module" src="./src/app.js?v=16"></script>
+  <script type="module" src="./src/app.js?v=17"></script>
 </body>
 </html>

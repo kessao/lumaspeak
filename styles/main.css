@@ -2419,3 +2419,29 @@ html, body {
     max-width: none;
   }
 }
+
+/* ==================== v19: iOS STANDALONE PWA SAFE-AREA FIX ==================== */
+@media (max-width: 760px) {
+  .topbar {
+    padding-top: max(10px, env(safe-area-inset-top, 0px));
+  }
+
+  .bottom-nav {
+    padding-top: 8px;
+    padding-bottom: max(18px, calc(10px + env(safe-area-inset-bottom, 0px)));
+  }
+
+  .main-column {
+    padding-bottom: max(96px, calc(84px + env(safe-area-inset-bottom, 0px)));
+  }
+}
+
+@media (display-mode: standalone) and (max-width: 760px) {
+  .bottom-nav {
+    padding-bottom: max(26px, calc(12px + env(safe-area-inset-bottom, 22px)));
+  }
+
+  .main-column {
+    padding-bottom: max(108px, calc(92px + env(safe-area-inset-bottom, 22px)));
+  }
+}

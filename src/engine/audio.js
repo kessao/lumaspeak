@@ -1,30 +1,33 @@
-// Web Audio Synthesizer + Silent-Mode-Safe MP3 TTS via Web Audio API (NO iOS Dynamic Island Now Playing pill!)
+// Web Audio Synthesizer + Crisp MP3 TTS via Web Audio API (ZERO iOS Dynamic Island Now Playing pill!)
 
 let audioCtx = null;
 let soundEnabled = true;
 let audioSessionConfigured = false;
 let activeBufferSource = null;
+let idleSuspendTimer = null;
 const decodedAudioCache = new Map();
 
 function configureIOSAudioSession() {
   if (audioSessionConfigured) return;
   audioSessionConfigured = true;
   try {
-    // iOS 17+ Safari: 'playback' lets Web Audio play in Silent Mode WITHOUT triggering Dynamic Island!
+    // 'ambient' keeps iOS from ever showing the Dynamic Island / Lock Screen Now Playing widget
     if (typeof navigator !== 'undefined' && navigator.audioSession) {
-      navigator.audioSession.type = 'playback';
+      navigator.audioSession.type = 'ambient';
+    }
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      navigator.mediaSession.playbackState = 'none';
     }
   } catch {}
 }
 
-function unlockAudioOnce() {
-  configureIOSAudioSession();
-  getCtx();
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', unlockAudioOnce, { once: true, passive: true });
-  window.addEventListener('touchstart', unlockAudioOnce, { once: true, passive: true });
+function scheduleIdleSuspend() {
+  clearTimeout(idleSuspendTimer);
+  idleSuspendTimer = setTimeout(() => {
+    if (audioCtx && audioCtx.state === 'running' && !activeBufferSource) {
+      audioCtx.suspend().catch(() => {});
+    }
+  }, 1500);
 }
 
 export function setSoundEnabled(val) {
@@ -42,6 +45,7 @@ function getCtx() {
   if (audioCtx && audioCtx.state === 'suspended') {
     audioCtx.resume().catch(() => {});
   }
+  scheduleIdleSuspend();
   return audioCtx;
 }
 
@@ -152,6 +156,7 @@ async function playMp3ViaWebAudio(url, rate = 0.95) {
   activeBufferSource = src;
   src.onended = () => {
     if (activeBufferSource === src) activeBufferSource = null;
+    scheduleIdleSuspend();
   };
   src.start(0);
 }

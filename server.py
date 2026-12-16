@@ -260,14 +260,29 @@ def merge_roots(existing: dict | None, incoming: dict | None) -> dict:
     in_profiles = incoming.get("profiles", {})
     merged_profiles = dict(ex_profiles)
 
+    def _has_progress(p: dict) -> bool:
+        if not isinstance(p, dict):
+            return False
+        return (
+            (p.get("xp", 0) or 0) > 0
+            or len(p.get("completedLessons") or {}) > 0
+            or (p.get("totalAnswered", 0) or 0) > 0
+            or bool(p.get("inProgressLesson"))
+        )
+
     for pid, in_prof in in_profiles.items():
         if pid not in merged_profiles:
             merged_profiles[pid] = in_prof
             continue
         ex_prof = merged_profiles[pid]
+        ex_has = _has_progress(ex_prof)
+        in_has = _has_progress(in_prof)
         ex_ts = ex_prof.get("updatedAt", 0) or 0
         in_ts = in_prof.get("updatedAt", 0) or 0
-        if in_ts > ex_ts or (in_ts == ex_ts and (in_prof.get("xp", 0) >= ex_prof.get("xp", 0))):
+        # Never let an untouched 0-XP default profile wipe out a partner's real progress
+        if ex_has and not in_has:
+            continue
+        if (in_has and not ex_has) or in_ts > ex_ts or (in_ts == ex_ts and (in_prof.get("xp", 0) >= ex_prof.get("xp", 0))):
             merged_profiles[pid] = in_prof
 
     merged["profiles"] = merged_profiles

@@ -106,7 +106,7 @@ export function createProfile({ id, name, lang = 'ru', avatarColor = null, goalT
     unlockedAchievements: [],
     totalCorrect: 0,
     totalAnswered: 0,
-    updatedAt: Date.now()
+    updatedAt: 0
   };
 }
 
@@ -141,23 +141,12 @@ function normalizeProfile(raw, fallback) {
   if (merged.lastActiveDate && merged.lastActiveDate !== today && merged.lastActiveDate !== yesterdayStr()) {
     merged.streak = 0;
   }
-  if (remoteRoot.duoProgress) {
-    merged.duoProgress = { ...(merged.duoProgress || {}) };
-    for (const [lid, rVal] of Object.entries(remoteRoot.duoProgress)) {
-      const lVal = merged.duoProgress[lid];
-      if (!lVal) {
-        merged.duoProgress[lid] = rVal;
-      } else {
-        const union = [...new Set([...(lVal.completedSteps || []), ...(rVal.completedSteps || [])])];
-        merged.duoProgress[lid] = {
-          completedSteps: union,
-          completed: Boolean(lVal.completed || rVal.completed),
-          updatedAt: Math.max(lVal.updatedAt || 0, rVal.updatedAt || 0)
-        };
-      }
-    }
-  }
   return merged;
+}
+
+function profileHasProgress(p) {
+  if (!p) return false;
+  return (p.xp || 0) > 0 || Object.keys(p.completedLessons || {}).length > 0 || (p.totalAnswered || 0) > 0 || Boolean(p.inProgressLesson);
 }
 
 export function mergeRootsClient(localRoot, remoteRoot) {
@@ -169,9 +158,20 @@ export function mergeRootsClient(localRoot, remoteRoot) {
       merged.profiles[pid] = normalizeProfile(rProf, createProfile({ id: pid, name: rProf.name || 'User', lang: rProf.lang || 'ru' }));
       continue;
     }
+    const rHas = profileHasProgress(rProf);
+    const lHas = profileHasProgress(lProf);
     const rTs = rProf.updatedAt || 0;
     const lTs = lProf.updatedAt || 0;
-    if (rTs > lTs || (rTs === lTs && (rProf.xp || 0) > (lProf.xp || 0))) {
+    const isPartner = pid !== localRoot.activeProfileId;
+
+    // Never let an empty local default profile block real remote partner progress!
+    const takeRemote =
+      (rHas && !lHas) ||
+      (isPartner && rHas && (rTs >= lTs || (rProf.xp || 0) >= (lProf.xp || 0))) ||
+      (rTs > lTs && (rHas || !lHas)) ||
+      (rTs === lTs && (rProf.xp || 0) > (lProf.xp || 0));
+
+    if (takeRemote) {
       merged.profiles[pid] = normalizeProfile(rProf, lProf);
     }
   }
@@ -307,23 +307,7 @@ export async function pullStateFromServer(currentRoot) {
     if (remote && remote.profiles) {
       const merged = mergeRootsClient(currentRoot, remote);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-      if (remoteRoot.duoProgress) {
-    merged.duoProgress = { ...(merged.duoProgress || {}) };
-    for (const [lid, rVal] of Object.entries(remoteRoot.duoProgress)) {
-      const lVal = merged.duoProgress[lid];
-      if (!lVal) {
-        merged.duoProgress[lid] = rVal;
-      } else {
-        const union = [...new Set([...(lVal.completedSteps || []), ...(rVal.completedSteps || [])])];
-        merged.duoProgress[lid] = {
-          completedSteps: union,
-          completed: Boolean(lVal.completed || rVal.completed),
-          updatedAt: Math.max(lVal.updatedAt || 0, rVal.updatedAt || 0)
-        };
-      }
-    }
-  }
-  return merged;
+      return merged;
     }
     // Server empty -> seed it with our local state
     await pushStateToServer(currentRoot);

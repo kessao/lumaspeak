@@ -1,15 +1,63 @@
-// Web Audio Synthesizer + Reliable MP3 TTS (/api/tts) via AudioContext with Web Speech API fallback
+// Web Audio Synthesizer + iOS Silent-Mode MP3 TTS (/api/tts) with Web Speech API fallback
 
 let audioCtx = null;
 let soundEnabled = true;
-let activeBufferSource = null;
-const decodedAudioCache = new Map();
+let audioSessionConfigured = false;
+let sharedPlayer = null;
+let playerUnlocked = false;
+
+function configureIOSPlaybackSession() {
+  if (audioSessionConfigured) return;
+  audioSessionConfigured = true;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.audioSession) {
+      navigator.audioSession.type = 'playback';
+    }
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator && typeof MediaMetadata !== 'undefined') {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: 'LumaSpeak',
+        artist: 'English Practice'
+      });
+    }
+  } catch {}
+}
+
+function getSharedPlayer() {
+  if (!sharedPlayer && typeof Audio !== 'undefined') {
+    sharedPlayer = new Audio();
+    sharedPlayer.setAttribute('playsinline', '');
+    sharedPlayer.preload = 'auto';
+  }
+  return sharedPlayer;
+}
+
+function unlockAudioOnce() {
+  configureIOSPlaybackSession();
+  getCtx();
+  if (!playerUnlocked) {
+    playerUnlocked = true;
+    const player = getSharedPlayer();
+    if (player) {
+      try {
+        player.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        const p = player.play();
+        if (p && p.catch) p.catch(() => {});
+      } catch {}
+    }
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', unlockAudioOnce, { once: true, passive: true });
+  window.addEventListener('touchstart', unlockAudioOnce, { once: true, passive: true });
+}
 
 export function setSoundEnabled(val) {
   soundEnabled = Boolean(val);
 }
 
 function getCtx() {
+  configureIOSPlaybackSession();
   if (!audioCtx) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (AudioContextClass) {
@@ -20,12 +68,6 @@ function getCtx() {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
-}
-
-if (typeof window !== 'undefined') {
-  const primeCtx = () => { getCtx(); };
-  window.addEventListener('pointerdown', primeCtx, { passive: true });
-  window.addEventListener('touchstart', primeCtx, { passive: true });
 }
 
 function playTone(freq, duration, type = 'sine', volume = 0.14, delay = 0) {
@@ -94,49 +136,32 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   };
 }
 
-// Real MP3 Audio Playback via AudioContext (plays in iOS Silent Mode, ZERO Dynamic Island Now Playing pill!)
+// Real MP3 Audio Playback via unlocked <audio> (guaranteed to play in iOS Silent Mode!)
 const missingAudioCache = new Set();
 
-function stopActiveSpeech() {
-  if (activeBufferSource) {
-    try { activeBufferSource.stop(); } catch {}
-    activeBufferSource = null;
+function playMp3Url(url, rate = 0.95, onFail = null) {
+  configureIOSPlaybackSession();
+  const player = getSharedPlayer();
+  if (!player) {
+    onFail?.();
+    return;
   }
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try { window.speechSynthesis.cancel(); } catch {}
-  }
-}
-
-async function playMp3ViaWebAudio(url, rate = 0.95) {
-  const ctx = getCtx();
-  if (!ctx) throw new Error('No AudioContext');
-  if (ctx.state === 'suspended') {
-    await ctx.resume();
-  }
-
-  let buffer = decodedAudioCache.get(url);
-  if (!buffer) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const arrayBuf = await res.arrayBuffer();
-    buffer = await ctx.decodeAudioData(arrayBuf);
-    if (decodedAudioCache.size > 120) {
-      const firstKey = decodedAudioCache.keys().next().value;
-      decodedAudioCache.delete(firstKey);
-    }
-    decodedAudioCache.set(url, buffer);
-  }
-
-  stopActiveSpeech();
-  const src = ctx.createBufferSource();
-  src.buffer = buffer;
-  src.playbackRate.value = Math.max(0.6, Math.min(1.5, rate));
-  src.connect(ctx.destination);
-  activeBufferSource = src;
-  src.onended = () => {
-    if (activeBufferSource === src) activeBufferSource = null;
+  try {
+    player.pause();
+  } catch {}
+  player.onerror = () => {
+    player.onerror = null;
+    onFail?.();
   };
-  src.start(0);
+  player.src = url;
+  player.playbackRate = Math.max(0.6, Math.min(1.5, rate));
+  const playPromise = player.play();
+  if (playPromise && playPromise.catch) {
+    playPromise.catch(() => {
+      player.onerror = null;
+      onFail?.();
+    });
+  }
 }
 
 export function speakEnglish(text, rate = 0.95, audioHint = null) {
@@ -152,14 +177,14 @@ export function speakEnglish(text, rate = 0.95, audioHint = null) {
   }
 
   if (candidateUrl && !missingAudioCache.has(candidateUrl)) {
-    playMp3ViaWebAudio(candidateUrl, rate).catch(() => {
+    playMp3Url(candidateUrl, rate, () => {
       missingAudioCache.add(candidateUrl);
-      playMp3ViaWebAudio(ttsApiUrl, rate).catch(() => speakWithBrowserTTS(text, rate));
+      playMp3Url(ttsApiUrl, rate, () => speakWithBrowserTTS(text, rate));
     });
     return;
   }
 
-  playMp3ViaWebAudio(ttsApiUrl, rate).catch(() => speakWithBrowserTTS(text, rate));
+  playMp3Url(ttsApiUrl, rate, () => speakWithBrowserTTS(text, rate));
 }
 
 function speakWithBrowserTTS(text, rate = 0.95) {

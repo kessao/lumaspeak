@@ -978,7 +978,7 @@ document.getElementById('btn-hearts-info')?.addEventListener('click', () => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=29').then((reg) => {
+    navigator.serviceWorker.register('./sw.js?v=30').then((reg) => {
       reg.update();
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         subscribeToWebPush(activeProfile().id);

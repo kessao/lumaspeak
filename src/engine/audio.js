@@ -1,41 +1,15 @@
-// Web Audio Synthesizer + Crisp MP3 TTS via Web Audio API (ZERO iOS Dynamic Island Now Playing pill!)
+// Web Audio Synthesizer + Reliable MP3 TTS (/api/tts) via AudioContext with Web Speech API fallback
 
 let audioCtx = null;
 let soundEnabled = true;
-let audioSessionConfigured = false;
 let activeBufferSource = null;
-let idleSuspendTimer = null;
 const decodedAudioCache = new Map();
-
-function configureIOSAudioSession() {
-  if (audioSessionConfigured) return;
-  audioSessionConfigured = true;
-  try {
-    // 'ambient' keeps iOS from ever showing the Dynamic Island / Lock Screen Now Playing widget
-    if (typeof navigator !== 'undefined' && navigator.audioSession) {
-      navigator.audioSession.type = 'ambient';
-    }
-    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
-      navigator.mediaSession.playbackState = 'none';
-    }
-  } catch {}
-}
-
-function scheduleIdleSuspend() {
-  clearTimeout(idleSuspendTimer);
-  idleSuspendTimer = setTimeout(() => {
-    if (audioCtx && audioCtx.state === 'running' && !activeBufferSource) {
-      audioCtx.suspend().catch(() => {});
-    }
-  }, 1500);
-}
 
 export function setSoundEnabled(val) {
   soundEnabled = Boolean(val);
 }
 
 function getCtx() {
-  configureIOSAudioSession();
   if (!audioCtx) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (AudioContextClass) {
@@ -45,8 +19,13 @@ function getCtx() {
   if (audioCtx && audioCtx.state === 'suspended') {
     audioCtx.resume().catch(() => {});
   }
-  scheduleIdleSuspend();
   return audioCtx;
+}
+
+if (typeof window !== 'undefined') {
+  const primeCtx = () => { getCtx(); };
+  window.addEventListener('pointerdown', primeCtx, { passive: true });
+  window.addEventListener('touchstart', primeCtx, { passive: true });
 }
 
 function playTone(freq, duration, type = 'sine', volume = 0.14, delay = 0) {
@@ -156,7 +135,6 @@ async function playMp3ViaWebAudio(url, rate = 0.95) {
   activeBufferSource = src;
   src.onended = () => {
     if (activeBufferSource === src) activeBufferSource = null;
-    scheduleIdleSuspend();
   };
   src.start(0);
 }

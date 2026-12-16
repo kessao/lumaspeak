@@ -2751,11 +2751,12 @@ body {
     justify-content: center;
   }
 
-  /* Strict mobile Chat lock: outer page NEVER scrolls or bounces, only .chat-messages scrolls */
+  /* Strict mobile Chat lock: outer page NEVER scrolls or bounces, zero horizontal overflow */
   body.tab-chat-locked {
     position: fixed;
     inset: 0;
     width: 100%;
+    max-width: 100vw;
     height: 100dvh;
     overflow: hidden !important;
     overscroll-behavior: none;
@@ -2763,6 +2764,9 @@ body {
 
   body.tab-chat-locked .app-shell,
   body.tab-chat-locked .main-column {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     height: 100dvh;
     max-height: 100dvh;
     overflow: hidden;
@@ -2773,33 +2777,136 @@ body {
 
   body.tab-chat-locked .view-root {
     flex: 1;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     min-height: 0;
     overflow: hidden;
-    padding: 10px 12px max(74px, calc(66px + env(safe-area-inset-bottom, 0px)));
+    padding: 8px 10px max(72px, calc(64px + env(safe-area-inset-bottom, 0px)));
     display: flex;
     flex-direction: column;
   }
 
   body.tab-chat-locked .chat-page {
     flex: 1;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     height: auto !important;
     min-height: 0;
     display: flex;
     flex-direction: column;
+    gap: 8px;
     overflow: hidden;
+  }
+
+  body.tab-chat-locked .chat-head-row {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  body.tab-chat-locked .chat-head-row .page-header {
+    min-width: 0;
+    flex: 1;
+  }
+
+  body.tab-chat-locked .chat-head-row .page-header h1 {
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body.tab-chat-locked .chat-head-row .page-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0;
+  }
+
+  body.tab-chat-locked .chat-presence-pill {
+    flex-shrink: 0;
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+
+  body.tab-chat-locked .chat-shell {
+    flex: 1;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    height: auto !important;
+    overflow: hidden;
+    border-radius: 18px;
   }
 
   body.tab-chat-locked .chat-messages {
     flex: 1;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     min-height: 0;
+    padding: 12px;
     overflow-y: auto;
+    overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
+  }
+
+  body.tab-chat-locked .chat-bubble {
+    max-width: 84%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  body.tab-chat-locked .chat-quick-bar {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 8px 10px 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  body.tab-chat-locked .chat-quick-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.tab-chat-locked .chat-input-bar {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 8px 10px 10px;
+    gap: 8px;
+  }
+
+  body.tab-chat-locked .chat-input-bar .search-input {
+    width: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 12px;
+    font-size: 16px;
+  }
+
+  body.tab-chat-locked .chat-send-btn {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 }
 
 @media (display-mode: standalone) and (max-width: 760px) {
   body.tab-chat-locked .view-root {
-    padding-bottom: max(88px, calc(74px + env(safe-area-inset-bottom, 20px)));
+    padding-bottom: max(84px, calc(72px + env(safe-area-inset-bottom, 20px)));
   }
 }

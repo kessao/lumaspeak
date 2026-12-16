@@ -2689,3 +2689,117 @@ body {
 
 .pm-ach-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .pm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* ==================== v26: MOBILE STABILITY — LESSON FOOTER + LOCKED CHAT VIEWPORT ==================== */
+.submit-secondary {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  /* Lesson Arena: zero button clipping, clean thumb-friendly 2-row footer + safe areas */
+  .arena-header {
+    padding-top: max(12px, env(safe-area-inset-top, 0px));
+    padding-left: 12px;
+    padding-right: 12px;
+    gap: 10px;
+  }
+
+  .arena-body {
+    padding: 14px 14px 20px;
+  }
+
+  .arena-footer {
+    padding: 12px 14px max(14px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .submit-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .submit-secondary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .submit-secondary .btn {
+    width: 100%;
+    justify-content: center;
+    padding: 10px 10px;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+
+  .submit-bar #btn-check {
+    width: 100%;
+    justify-content: center;
+    padding: 13px 16px;
+    font-size: 15px;
+  }
+
+  .feedback-bar {
+    gap: 10px;
+  }
+
+  .feedback-bar #btn-next {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Strict mobile Chat lock: outer page NEVER scrolls or bounces, only .chat-messages scrolls */
+  body.tab-chat-locked {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden !important;
+    overscroll-behavior: none;
+  }
+
+  body.tab-chat-locked .app-shell,
+  body.tab-chat-locked .main-column {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0 !important;
+  }
+
+  body.tab-chat-locked .view-root {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 10px 12px max(74px, calc(66px + env(safe-area-inset-bottom, 0px)));
+    display: flex;
+    flex-direction: column;
+  }
+
+  body.tab-chat-locked .chat-page {
+    flex: 1;
+    height: auto !important;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  body.tab-chat-locked .chat-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (display-mode: standalone) and (max-width: 760px) {
+  body.tab-chat-locked .view-root {
+    padding-bottom: max(88px, calc(74px + env(safe-area-inset-bottom, 20px)));
+  }
+}

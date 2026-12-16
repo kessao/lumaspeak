@@ -456,7 +456,7 @@ export function startLessonArena(overlay, { lesson, profile, onComplete, onClose
               </div>
             ` : `
               <div class="submit-bar">
-                <div style="display:flex;gap:8px">
+                <div class="submit-secondary">
                   <button class="btn btn-outline" id="btn-skip">${t(lang, 'btnSkip')}</button>
                   ${ex.type !== 'choice' ? `<button class="btn btn-outline" id="btn-hint">${icon('bulb', 15)} ${lang === 'vi' ? 'Gợi ý' : 'Подсказка'}</button>` : ''}
                 </div>

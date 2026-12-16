@@ -1,13 +1,60 @@
-// Web Audio Synthesizer (zero external files) + Web Speech API TTS & Recognition
+// Web Audio Synthesizer + iOS Silent-Mode-Safe MP3 TTS (/api/tts) & Web Speech Fallback
 
 let audioCtx = null;
 let soundEnabled = true;
+let audioSessionConfigured = false;
+let sharedPlayer = null;
+let playerUnlocked = false;
+
+function configureIOSAudioSession() {
+  if (audioSessionConfigured) return;
+  audioSessionConfigured = true;
+  try {
+    // iOS 17+ Safari: switch audio session to 'playback' so sound works even in Silent Mode!
+    if (typeof navigator !== 'undefined' && navigator.audioSession) {
+      navigator.audioSession.type = 'playback';
+    }
+  } catch {}
+}
+
+function getSharedPlayer() {
+  if (!sharedPlayer && typeof Audio !== 'undefined') {
+    sharedPlayer = new Audio();
+    sharedPlayer.setAttribute('playsinline', '');
+    sharedPlayer.preload = 'auto';
+  }
+  return sharedPlayer;
+}
+
+// Unlock audio on the very first tap so iOS Safari allows immediate playback in Silent Mode
+function unlockAudioOnce() {
+  configureIOSAudioSession();
+  getCtx();
+  if (!playerUnlocked) {
+    playerUnlocked = true;
+    const player = getSharedPlayer();
+    if (player) {
+      try {
+        // Tiny silent WAV data URI to claim the iOS media 'playback' session cleanly
+        player.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        const p = player.play();
+        if (p && p.catch) p.catch(() => {});
+      } catch {}
+    }
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', unlockAudioOnce, { once: true, passive: true });
+  window.addEventListener('touchstart', unlockAudioOnce, { once: true, passive: true });
+}
 
 export function setSoundEnabled(val) {
   soundEnabled = Boolean(val);
 }
 
 function getCtx() {
+  configureIOSAudioSession();
   if (!audioCtx) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (AudioContextClass) {
@@ -86,20 +133,39 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   };
 }
 
-// Real MP3 Audio Playback (from YouTube clips or Edge-TTS) with Web Speech API fallback
-let activeAudio = null;
+// Real MP3 Audio Playback (iOS Silent-Mode safe!) via local MP3 or /api/tts, with Web Speech fallback
 const missingAudioCache = new Set();
 
-export function speakEnglish(text, rate = 0.95, audioHint = null) {
-  if (activeAudio) {
-    try {
-      activeAudio.pause();
-      activeAudio.currentTime = 0;
-    } catch {}
-    activeAudio = null;
+function playMp3Url(url, rate = 0.95, onFail = null) {
+  configureIOSAudioSession();
+  const player = getSharedPlayer();
+  if (!player) {
+    onFail?.();
+    return;
   }
+  try {
+    player.pause();
+  } catch {}
+  player.onerror = () => {
+    player.onerror = null;
+    onFail?.();
+  };
+  player.src = url;
+  player.playbackRate = Math.max(0.6, Math.min(1.5, rate));
+  const playPromise = player.play();
+  if (playPromise && playPromise.catch) {
+    playPromise.catch(() => {
+      player.onerror = null;
+      onFail?.();
+    });
+  }
+}
 
-  // Determine candidate MP3 URL: explicit URL/path OR ./assets/audio/<id>.mp3
+export function speakEnglish(text, rate = 0.95, audioHint = null) {
+  if (!text) return;
+  const ttsApiUrl = `./api/tts?text=${encodeURIComponent(text)}&lang=en`;
+
+  // Determine candidate local MP3 URL if explicitly provided
   let candidateUrl = null;
   if (audioHint) {
     candidateUrl =
@@ -109,20 +175,15 @@ export function speakEnglish(text, rate = 0.95, audioHint = null) {
   }
 
   if (candidateUrl && !missingAudioCache.has(candidateUrl)) {
-    const audio = new Audio(candidateUrl);
-    audio.playbackRate = rate;
-    activeAudio = audio;
-
-    audio.play().catch(() => {
-      // File missing or blocked -> cache miss and fall back to browser TTS
+    playMp3Url(candidateUrl, rate, () => {
       missingAudioCache.add(candidateUrl);
-      if (activeAudio === audio) activeAudio = null;
-      speakWithBrowserTTS(text, rate);
+      playMp3Url(ttsApiUrl, rate, () => speakWithBrowserTTS(text, rate));
     });
     return;
   }
 
-  speakWithBrowserTTS(text, rate);
+  // Primary path: /api/tts MP3 stream (plays through iPhone speaker even in Silent Mode!)
+  playMp3Url(ttsApiUrl, rate, () => speakWithBrowserTTS(text, rate));
 }
 
 function speakWithBrowserTTS(text, rate = 0.95) {

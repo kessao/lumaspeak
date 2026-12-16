@@ -41,6 +41,7 @@ VAPID_FILE = DATA_DIR / "vapid.json"
 SUBS_FILE = DATA_DIR / "push_subs.json"
 LOCK = threading.Lock()
 PRESENCE: dict[str, dict] = {}
+TTS_CACHE: dict[str, bytes] = {}
 ACCESS_CODE = os.environ.get("ACCESS_CODE", "").strip()
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "").strip()
@@ -431,22 +432,37 @@ class LumaHandler(SimpleHTTPRequestHandler):
             else:
                 self.send_json(503, {"error": "WebPush library not installed"})
             return
-        if path == "/api/push/subscribe":
+        if path == "/api/tts":
             try:
-                body = self.read_body_json()
-                pid = body.get("profileId")
-                sub = body.get("subscription")
-                if not pid or not isinstance(sub, dict) or not sub.get("endpoint"):
-                    raise ValueError("Invalid subscription")
-                with LOCK:
-                    subs_map = read_json(SUBS_FILE, {})
-                    lst = [s for s in subs_map.get(pid, []) if s.get("endpoint") != sub["endpoint"]]
-                    lst.append(sub)
-                    subs_map[pid] = lst[-6:]
-                    write_json(SUBS_FILE, subs_map)
-                self.send_json(200, {"ok": True})
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                text = (qs.get("text", [""])[0] or "").strip()[:240]
+                tl = (qs.get("lang", ["en"])[0] or "en").strip()[:8]
+                if not text:
+                    self.send_json(400, {"error": "Missing text"})
+                    return
+                cache_key = f"{tl}:{text.lower()}"
+                audio_bytes = TTS_CACHE.get(cache_key)
+                if audio_bytes is None:
+                    q = urllib.parse.quote(text)
+                    tts_url = f"https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl={tl}&q={q}"
+                    req = urllib.request.Request(tts_url, headers={"User-Agent": "Mozilla/5.0"})
+                    with urllib.request.urlopen(req, timeout=8) as resp:
+                        audio_bytes = resp.read()
+                    if audio_bytes:
+                        if len(TTS_CACHE) > 300:
+                            TTS_CACHE.clear()
+                        TTS_CACHE[cache_key] = audio_bytes
+                if not audio_bytes:
+                    self.send_json(502, {"error": "TTS empty"})
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/mpeg")
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("Content-Length", str(len(audio_bytes)))
+                self.end_headers()
+                self.wfile.write(audio_bytes)
             except Exception as exc:
-                self.send_json(400, {"error": str(exc)})
+                self.send_json(502, {"error": str(exc)})
             return
 
         if path == "/api/presence":

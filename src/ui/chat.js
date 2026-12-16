@@ -9,7 +9,7 @@ const COUPLE_PHRASES_P1 = [
   { ru: 'Привет! Как ты?', vi: 'Chào em! Hôm nay em thế nào?', en: 'Hi! How are you doing?' },
   { ru: 'Пойдём учить английский вместе!', vi: 'Cùng anh học tiếng Anh nhé em!', en: "Let's study English together!" },
   { ru: 'Я тебя люблю', vi: 'Anh yêu em', en: 'I love you' },
-  { ru: 'Скучаю по тебе', vi: 'Anh nhớ em', en: 'I miss you' },
+  { ru: 'Скучаю по тебе', vi: 'Anh nhớ em lắm', en: 'I miss you so much' },
   { ru: 'Ты большая молодец!', vi: 'Em giỏi lắm!', en: 'You are doing amazing!' }
 ];
 
@@ -21,9 +21,59 @@ const COUPLE_PHRASES_P2 = [
   { vi: 'Anh giỏi lắm!', ru: 'Ты большой молодец!', en: 'You are doing amazing!' }
 ];
 
+// Living everyday couple phrasebook (flexible match ignoring punctuation/case)
+const COUPLE_LIVE_DICT = [
+  { ru: ['привет', 'прив', 'приветик', 'хай'], vi_p1: 'Chào em yêu!', vi_p2: 'Chào anh yêu!', ru_out: 'Привет, родной!', en: 'Hey, babe!' },
+  { ru: ['как дела', 'как ты', 'как у тебя дела', 'ты как'], vi_p1: 'Em thế nào rồi?', vi_p2: 'Anh thế nào rồi?', ru_out: 'Как ты? Как дела?', en: 'How are you doing?' },
+  { ru: ['что делаешь', 'чем занимаешься', 'че делаешь'], vi_p1: 'Em đang làm gì thế?', vi_p2: 'Anh đang làm gì thế?', ru_out: 'Что делаешь?', en: 'What are you up to?' },
+  { ru: ['доброе утро', 'с добрым утром'], vi_p1: 'Chào buổi sáng em yêu!', vi_p2: 'Chào buổi sáng anh yêu!', ru_out: 'Доброе утро, любимый!', en: 'Good morning, love!' },
+  { ru: ['спокойной ночи', 'сладких снов'], vi_p1: 'Ngủ ngon nha em yêu!', vi_p2: 'Ngủ ngon nha anh yêu!', ru_out: 'Спокойной ночи, сладких снов!', en: 'Good night, sweet dreams!' },
+  { ru: ['я люблю тебя', 'люблю тебя', 'люблю'], vi_p1: 'Anh yêu em nhiều lắm', vi_p2: 'Em yêu anh nhiều lắm', ru_out: 'Я тебя очень люблю', en: 'I love you so much' },
+  { ru: ['я скучаю', 'скучаю', 'очень скучаю', 'я скучаю по тебе'], vi_p1: 'Anh nhớ em quá', vi_p2: 'Em nhớ anh quá', ru_out: 'Я так по тебе скучаю', en: 'I miss you so much' },
+  { ru: ['ты поела', 'ты поел', 'покушала', 'ела уже'], vi_p1: 'Em ăn cơm chưa?', vi_p2: 'Anh ăn cơm chưa?', ru_out: 'Ты уже поел?', en: 'Have you eaten yet?' },
+  { ru: ['я дома', 'уже дома', 'пришел домой', 'пришла домой'], vi_p1: 'Anh về nhà rồi nè', vi_p2: 'Em về nhà rồi nè', ru_out: 'Я уже дома', en: "I'm home now" },
+  { ru: ['я устал', 'я устала', 'очень устал', 'очень устала'], vi_p1: 'Anh mệt quá à', vi_p2: 'Em mệt quá à', ru_out: 'Я так устала', en: "I'm so tired" },
+  { ru: ['не грусти', 'все будет хорошо', 'не переживай'], vi_p1: 'Đừng buồn nha em, có anh đây rồi', vi_p2: 'Đừng buồn nha anh, có em đây rồi', ru_out: 'Не грусти, всё будет хорошо!', en: "Don't be sad, everything will be okay" },
+  { ru: ['прости', 'извини', 'прости меня'], vi_p1: 'Anh xin lỗi em nha', vi_p2: 'Em xin lỗi anh nha', ru_out: 'Прости меня, пожалуйста', en: "I'm sorry" },
+  { ru: ['спасибо', 'спасибо тебе', 'благодарю'], vi_p1: 'Cảm ơn em nhiều nhé', vi_p2: 'Cảm ơn anh nhiều nhé', ru_out: 'Спасибо тебе большое!', en: 'Thank you so much!' },
+  { ru: ['ты красивая', 'ты очень красивая', 'красотка'], vi_p1: 'Em xinh quá đi mất', vi_p2: 'Anh đẹp trai quá', ru_out: 'Ты такой красивый', en: 'You are so beautiful' },
+  { ru: ['целую', 'целую тебя'], vi_p1: 'Hôn em một cái nè', vi_p2: 'Hôn anh một cái nè', ru_out: 'Целую тебя!', en: 'Sending you a kiss!' },
+  { ru: ['обнимаю', 'обнимаю тебя'], vi_p1: 'Ôm em thật chặt nè', vi_p2: 'Ôm anh thật chặt nè', ru_out: 'Крепко тебя обнимаю!', en: 'Sending you a big hug!' },
+  { ru: ['ты где', 'где ты'], vi_p1: 'Em đang ở đâu thế?', vi_p2: 'Anh đang ở đâu thế?', ru_out: 'Ты сейчас где?', en: 'Where are you right now?' },
+  { ru: ['хорошо', 'ок', 'окей', 'ладно', 'давай'], vi_p1: 'Được rồi nha em', vi_p2: 'Dạ được rồi anh', ru_out: 'Хорошо, договорились!', en: 'Okay, sounds good!' },
+  { ru: ['удачи', 'удачи тебе'], vi_p1: 'Chúc em may mắn nhé, cố lên!', vi_p2: 'Chúc anh may mắn nhé, cố lên!', ru_out: 'Удачи тебе, держу кулачки!', en: 'Good luck, you got this!' }
+];
+
+const VI_LIVE_MAP = {
+  'anh ơi': { ru: 'Любимый, ау!', en: 'Hey, babe!' },
+  'em ơi': { ru: 'Любимая, ау!', en: 'Hey, babe!' },
+  'em nhớ anh': { ru: 'Я скучаю по тебе', en: 'I miss you' },
+  'em nhớ anh nhiều lắm': { ru: 'Я так сильно по тебе скучаю', en: 'I miss you so much' },
+  'em yêu anh': { ru: 'Я тебя люблю', en: 'I love you' },
+  'em yêu anh nhiều lắm': { ru: 'Я тебя очень-очень люблю', en: 'I love you so much' },
+  'thương anh': { ru: 'Очень тебя люблю и ценю', en: 'I adore you' },
+  'anh ăn cơm chưa': { ru: 'Ты уже поел?', en: 'Have you eaten yet?' },
+  'anh đang làm gì đó': { ru: 'Чем ты сейчас занимаешься?', en: 'What are you doing right now?' },
+  'anh đang làm gì thế': { ru: 'Чем ты сейчас занимаешься?', en: 'What are you doing right now?' },
+  'ngủ ngon nha': { ru: 'Спокойной ночи, сладких снов!', en: 'Good night, sleep well!' },
+  'ngủ ngon nha anh': { ru: 'Спокойной ночи, родной!', en: 'Good night, my love!' },
+  'chào buổi sáng anh': { ru: 'Доброе утро, любимый!', en: 'Good morning, love!' },
+  'em mệt quá': { ru: 'Я так устала...', en: "I'm so tired..." },
+  'em về nhà rồi': { ru: 'Я уже дома!', en: "I'm home now!" },
+  'cố lên nha': { ru: 'Держись, у тебя всё получится!', en: "You've got this!" },
+  'cố lên anh': { ru: 'Давай, родной, у тебя всё получится!', en: "You've got this, love!" },
+  'đừng buồn nha': { ru: 'Не грусти, пожалуйста!', en: "Don't be sad!" },
+  'cảm ơn anh': { ru: 'Спасибо тебе, любимый!', en: 'Thank you, love!' },
+  'xin lỗi anh': { ru: 'Прости меня, пожалуйста', en: "I'm sorry, love" }
+};
+
+function normKey(str) {
+  return (str || '').toLowerCase().replace(/[!?.,…~❤️🥰😘😊]+/g, '').replace(/\s+/g, ' ').trim();
+}
+
 function naturalizeCoupleTranslation(translated, targetLang, senderId) {
   if (!translated) return translated;
-  let out = translated;
+  let out = translated.trim();
 
   if (targetLang === 'vi') {
     const selfPronoun = senderId === 'p1' ? 'anh' : 'em';
@@ -31,8 +81,13 @@ function naturalizeCoupleTranslation(translated, targetLang, senderId) {
     const capSelf = selfPronoun[0].toUpperCase() + selfPronoun.slice(1);
     const capOther = otherPronoun[0].toUpperCase() + otherPronoun.slice(1);
 
-    // Replace stiff machine-translated pronouns (tôi/mình -> anh/em, bạn/cậu -> em/anh)
+    // Replace stiff machine-translated pronouns & textbook greetings with warm couple Vietnamese
     out = out
+      .replace(/^Xin chào\b/i, `Chào ${otherPronoun}`)
+      .replace(/\bChúc ngủ ngon\b/gi, `Ngủ ngon nha ${otherPronoun}`)
+      .replace(/\bChào buổi sáng\b/gi, `Chào buổi sáng ${otherPronoun} yêu`)
+      .replace(/\bCảm ơn bạn\b/gi, `Cảm ơn ${otherPronoun} nhé`)
+      .replace(/\bXin lỗi bạn\b/gi, `${capSelf} xin lỗi ${otherPronoun} nha`)
       .replace(/(^|[^\p{L}])Tôi(?=[^\p{L}]|$)/gu, `$1${capSelf}`)
       .replace(/(^|[^\p{L}])tôi(?=[^\p{L}]|$)/gu, `$1${selfPronoun}`)
       .replace(/(^|[^\p{L}])Mình(?=[^\p{L}]|$)/gu, `$1${capSelf}`)
@@ -40,10 +95,18 @@ function naturalizeCoupleTranslation(translated, targetLang, senderId) {
       .replace(/(^|[^\p{L}])Bạn(?=[^\p{L}]|$)/gu, `$1${capOther}`)
       .replace(/(^|[^\p{L}])bạn(?=[^\p{L}]|$)/gu, `$1${otherPronoun}`)
       .replace(/(^|[^\p{L}])Cậu(?=[^\p{L}]|$)/gu, `$1${capOther}`)
-      .replace(/(^|[^\p{L}])cậu(?=[^\p{L}]|$)/gu, `$1${otherPronoun}`);
+      .replace(/(^|[^\p{L}])cậu(?=[^\p{L}]|$)/gu, `$1${otherPronoun}`)
+      .replace(/\bngười yêu ơi\b/gi, `${otherPronoun} yêu ơi`);
   } else if (targetLang === 'ru') {
-    // Soften formal Russian "Вы/Вас/Вам/Ваш" into warm intimate "ты/тебя/тебе/твой"
+    // Fix Google Translate's literal Vietnamese kinship translations ("старший брат" / "младшая сестра") & stiff "Вы"
     out = out
+      .replace(/\b[Ээ]й,?\s+старший брат\b/g, 'Родной')
+      .replace(/\b[Сс]таршего брата\b/g, 'тебя')
+      .replace(/\b[Сс]таршему брату\b/g, 'тебе')
+      .replace(/\b[Сс]тарший брат\b/g, 'ты')
+      .replace(/\b[Мм]ладшая сестра\b/g, 'я')
+      .replace(/\b[Мм]ладшую сестру\b/g, 'меня')
+      .replace(/\b[Мм]ладшей сестре\b/g, 'мне')
       .replace(/(^|[^\p{L}])Вы(?=[^\p{L}]|$)/gu, '$1Ты')
       .replace(/(^|[^\p{L}])вы(?=[^\p{L}]|$)/gu, '$1ты')
       .replace(/(^|[^\p{L}])Вас(?=[^\p{L}]|$)/gu, '$1Тебя')
@@ -51,7 +114,20 @@ function naturalizeCoupleTranslation(translated, targetLang, senderId) {
       .replace(/(^|[^\p{L}])Вам(?=[^\p{L}]|$)/gu, '$1Тебе')
       .replace(/(^|[^\p{L}])вам(?=[^\p{L}]|$)/gu, '$1тебе')
       .replace(/(^|[^\p{L}])Ваш(?=[^\p{L}]|$)/gu, '$1Твой')
-      .replace(/(^|[^\p{L}])ваш(?=[^\p{L}]|$)/gu, '$1твой');
+      .replace(/(^|[^\p{L}])ваш(?=[^\p{L}]|$)/gu, '$1твой')
+      .replace(/(^|[^\p{L}])Ваша(?=[^\p{L}]|$)/gu, '$1Твоя')
+      .replace(/(^|[^\p{L}])ваша(?=[^\p{L}]|$)/gu, '$1твоя')
+      .replace(/(^|[^\p{L}])Ваше(?=[^\p{L}]|$)/gu, '$1Твоё')
+      .replace(/(^|[^\p{L}])ваше(?=[^\p{L}]|$)/gu, '$1твоё')
+      .replace(/(^|[^\p{L}])Вами(?=[^\p{L}]|$)/gu, '$1Тобой')
+      .replace(/(^|[^\p{L}])вами(?=[^\p{L}]|$)/gu, '$1тобой')
+      .replace(/\b(Ты|ты) делаете\b/g, '$1 делаешь')
+      .replace(/\b(Ты|ты) хотите\b/g, '$1 хочешь')
+      .replace(/\b(Ты|ты) можете\b/g, '$1 можешь')
+      .replace(/\b(Ты|ты) знаете\b/g, '$1 знаешь')
+      .replace(/\b(Ты|ты) ели\b/g, '$1 ел');
+    // Capitalize first letter cleanly
+    if (out.length > 0) out = out[0].toUpperCase() + out.slice(1);
   }
   return out;
 }
@@ -65,6 +141,19 @@ function detectLang(text) {
 async function freeTranslateText(text, source, target, senderId = 'p1') {
   if (!text.trim() || source === target) return text;
   const low = text.trim().toLowerCase();
+  const key = normKey(text);
+
+  // 1. Check living couple phrasebook for ultra-natural daily phrases
+  if (source === 'vi' && VI_LIVE_MAP[key] && VI_LIVE_MAP[key][target]) {
+    return VI_LIVE_MAP[key][target];
+  }
+  const liveHit = COUPLE_LIVE_DICT.find((item) => item.ru.includes(key));
+  if (liveHit) {
+    if (target === 'vi') return senderId === 'p2' ? liveHit.vi_p2 : liveHit.vi_p1;
+    if (target === 'en') return liveHit.en;
+    if (target === 'ru') return liveHit.ru_out;
+  }
+
   const bank = senderId === 'p2' ? [...COUPLE_PHRASES_P2, ...COUPLE_PHRASES_P1] : [...COUPLE_PHRASES_P1, ...COUPLE_PHRASES_P2];
   const hit = bank.find((p) =>
     p.ru.toLowerCase() === low || p.vi.toLowerCase() === low || p.en.toLowerCase() === low

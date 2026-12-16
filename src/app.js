@@ -478,6 +478,7 @@ function renderCurrentTab() {
   applyChromeTranslations();
   updateTopbarAndBadges();
   setActiveNav(currentTab);
+  document.body.classList.toggle('tab-chat-locked', currentTab === 'chat');
 
   if (currentTab === 'home') {
     renderHomeView(viewRoot, {
@@ -977,7 +978,7 @@ document.getElementById('btn-hearts-info')?.addEventListener('click', () => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=25').then((reg) => {
+    navigator.serviceWorker.register('./sw.js?v=26').then((reg) => {
       reg.update();
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         subscribeToWebPush(activeProfile().id);

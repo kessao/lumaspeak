@@ -1,47 +1,25 @@
-// Web Audio Synthesizer + iOS Silent-Mode-Safe MP3 TTS (/api/tts) & Web Speech Fallback
+// Web Audio Synthesizer + Silent-Mode-Safe MP3 TTS via Web Audio API (NO iOS Dynamic Island Now Playing pill!)
 
 let audioCtx = null;
 let soundEnabled = true;
 let audioSessionConfigured = false;
-let sharedPlayer = null;
-let playerUnlocked = false;
+let activeBufferSource = null;
+const decodedAudioCache = new Map();
 
 function configureIOSAudioSession() {
   if (audioSessionConfigured) return;
   audioSessionConfigured = true;
   try {
-    // iOS 17+ Safari: switch audio session to 'playback' so sound works even in Silent Mode!
+    // iOS 17+ Safari: 'playback' lets Web Audio play in Silent Mode WITHOUT triggering Dynamic Island!
     if (typeof navigator !== 'undefined' && navigator.audioSession) {
       navigator.audioSession.type = 'playback';
     }
   } catch {}
 }
 
-function getSharedPlayer() {
-  if (!sharedPlayer && typeof Audio !== 'undefined') {
-    sharedPlayer = new Audio();
-    sharedPlayer.setAttribute('playsinline', '');
-    sharedPlayer.preload = 'auto';
-  }
-  return sharedPlayer;
-}
-
-// Unlock audio on the very first tap so iOS Safari allows immediate playback in Silent Mode
 function unlockAudioOnce() {
   configureIOSAudioSession();
   getCtx();
-  if (!playerUnlocked) {
-    playerUnlocked = true;
-    const player = getSharedPlayer();
-    if (player) {
-      try {
-        // Tiny silent WAV data URI to claim the iOS media 'playback' session cleanly
-        player.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-        const p = player.play();
-        if (p && p.catch) p.catch(() => {});
-      } catch {}
-    }
-  }
 }
 
 if (typeof window !== 'undefined') {
@@ -133,39 +111,55 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   };
 }
 
-// Real MP3 Audio Playback (iOS Silent-Mode safe!) via local MP3 or /api/tts, with Web Speech fallback
+// Real MP3 Audio Playback via AudioContext (plays in iOS Silent Mode, ZERO Dynamic Island Now Playing pill!)
 const missingAudioCache = new Set();
 
-function playMp3Url(url, rate = 0.95, onFail = null) {
-  configureIOSAudioSession();
-  const player = getSharedPlayer();
-  if (!player) {
-    onFail?.();
-    return;
+function stopActiveSpeech() {
+  if (activeBufferSource) {
+    try { activeBufferSource.stop(); } catch {}
+    activeBufferSource = null;
   }
-  try {
-    player.pause();
-  } catch {}
-  player.onerror = () => {
-    player.onerror = null;
-    onFail?.();
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch {}
+  }
+}
+
+async function playMp3ViaWebAudio(url, rate = 0.95) {
+  const ctx = getCtx();
+  if (!ctx) throw new Error('No AudioContext');
+  if (ctx.state === 'suspended') {
+    await ctx.resume();
+  }
+
+  let buffer = decodedAudioCache.get(url);
+  if (!buffer) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const arrayBuf = await res.arrayBuffer();
+    buffer = await ctx.decodeAudioData(arrayBuf);
+    if (decodedAudioCache.size > 120) {
+      const firstKey = decodedAudioCache.keys().next().value;
+      decodedAudioCache.delete(firstKey);
+    }
+    decodedAudioCache.set(url, buffer);
+  }
+
+  stopActiveSpeech();
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.playbackRate.value = Math.max(0.6, Math.min(1.5, rate));
+  src.connect(ctx.destination);
+  activeBufferSource = src;
+  src.onended = () => {
+    if (activeBufferSource === src) activeBufferSource = null;
   };
-  player.src = url;
-  player.playbackRate = Math.max(0.6, Math.min(1.5, rate));
-  const playPromise = player.play();
-  if (playPromise && playPromise.catch) {
-    playPromise.catch(() => {
-      player.onerror = null;
-      onFail?.();
-    });
-  }
+  src.start(0);
 }
 
 export function speakEnglish(text, rate = 0.95, audioHint = null) {
   if (!text) return;
   const ttsApiUrl = `./api/tts?text=${encodeURIComponent(text)}&lang=en`;
 
-  // Determine candidate local MP3 URL if explicitly provided
   let candidateUrl = null;
   if (audioHint) {
     candidateUrl =
@@ -175,15 +169,14 @@ export function speakEnglish(text, rate = 0.95, audioHint = null) {
   }
 
   if (candidateUrl && !missingAudioCache.has(candidateUrl)) {
-    playMp3Url(candidateUrl, rate, () => {
+    playMp3ViaWebAudio(candidateUrl, rate).catch(() => {
       missingAudioCache.add(candidateUrl);
-      playMp3Url(ttsApiUrl, rate, () => speakWithBrowserTTS(text, rate));
+      playMp3ViaWebAudio(ttsApiUrl, rate).catch(() => speakWithBrowserTTS(text, rate));
     });
     return;
   }
 
-  // Primary path: /api/tts MP3 stream (plays through iPhone speaker even in Silent Mode!)
-  playMp3Url(ttsApiUrl, rate, () => speakWithBrowserTTS(text, rate));
+  playMp3ViaWebAudio(ttsApiUrl, rate).catch(() => speakWithBrowserTTS(text, rate));
 }
 
 function speakWithBrowserTTS(text, rate = 0.95) {
